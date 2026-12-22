@@ -1,9 +1,9 @@
 // Jarls: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=10';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=10';
-import { GOLD, box } from '../shared/altar/shapes.js?v=10';
-import { canvas, image } from '../shared/altar/textures.js?v=10';
+import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=11';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=11';
+import { GOLD, box } from '../shared/altar/shapes.js?v=11';
+import { canvas, image } from '../shared/altar/textures.js?v=11';
 
 const J = JarlsLogic, { sound, buzz } = Wyrd, ui = UI.mount('jarls', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('jarls'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id);

@@ -1,9 +1,9 @@
 // Fio das Nornas: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=10';
-import { loft, roundPoly, merge, tint, bar } from '../shared/altar/geometry.js?v=10';
-import { GOLD, box, medal, iceSlab } from '../shared/altar/shapes.js?v=10';
-import { canvas } from '../shared/altar/textures.js?v=10';
+import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=11';
+import { loft, roundPoly, merge, tint, bar } from '../shared/altar/geometry.js?v=11';
+import { GOLD, box, medal, iceSlab } from '../shared/altar/shapes.js?v=11';
+import { canvas } from '../shared/altar/textures.js?v=11';
 
 const L = FioLogic, { sound, buzz } = Wyrd, ui = UI.mount('fio', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('fio'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), say = ui.tip;

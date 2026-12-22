@@ -249,16 +249,18 @@
   // --- Ecrã inteiro ---
   // O browser sai do ecrã inteiro ao mudar de página e só o deixa pedir num toque: guarda-se a escolha e pede-se outra vez no primeiro.
   const enterFull = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => store.set('full', true), () => {}); // recusado, não fica guardado
-  if (document.fullscreenEnabled) {
+  // Instalado como app já abre sem as barras do browser: não há nada a pedir nem botão a mostrar.
+  const canFull = document.fullscreenEnabled && !(matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement);
+  if (canFull) {
     addEventListener('pointerup', (e) => { if (e.target.closest?.('.full')) return; if (store.get('full', false) && !document.fullscreenElement) enterFull(); }, true); // em todos os toques: logo a seguir a mudar de página o primeiro pedido pode ser recusado
     // Sair pelo gesto do sistema também conta como escolha. A espera distingue-o de uma mudança de página, onde isto já não chega a correr.
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setTimeout(() => { if (!document.fullscreenElement) store.set('full', false); }, 400); });
   }
   /** Ecrã inteiro ao entrar no jogo, exceto para quem já escolheu sair dele. Tem de ser chamada dentro de um toque. */
-  const autoFull = () => { if (document.fullscreenEnabled && !document.fullscreenElement && store.get('full', true)) enterFull(); };
+  const autoFull = () => { if (canFull && !document.fullscreenElement && store.get('full', true)) enterFull(); };
   /** Liga um botão de ecrã inteiro; esconde-o onde o browser não deixa (iPhone). @param {HTMLElement} btn Botão. */
   function wireFull(btn) {
-    btn.hidden = !document.fullscreenEnabled;
+    btn.hidden = !canFull;
     const label = () => { const on = !!document.fullscreenElement; btn.setAttribute('aria-label', on ? 'Sair do ecrã inteiro' : 'Ecrã inteiro'); btn.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`; };
     btn.addEventListener('click', () => { if (document.fullscreenElement) { store.set('full', false); document.exitFullscreen(); } else enterFull(); });
     document.addEventListener('fullscreenchange', label); label();

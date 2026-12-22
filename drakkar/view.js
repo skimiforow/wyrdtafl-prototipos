@@ -1,10 +1,10 @@
 // Drakkar no Fiorde: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=10';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=10';
-import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=10';
-import { createWater } from './water.js?v=10';
-import { canvas } from '../shared/altar/textures.js?v=10';
+import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=11';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=11';
+import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=11';
+import { createWater } from './water.js?v=11';
+import { canvas } from '../shared/altar/textures.js?v=11';
 
 const D = DrakkarLogic, { sound, buzz } = Wyrd, ui = UI.mount('drakkar', [{ id: 'undo', label: 'Desfazer', icon: 'undo' }, { id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('drakkar'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), label = UI.el('div', 'clock'); ui.hud.append(label);

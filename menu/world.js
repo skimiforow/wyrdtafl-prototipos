@@ -1,7 +1,7 @@
 // Cenário vivo da abertura e do menu: o altar pintado ganha profundidade, aurora a mexer, tochas,
 // neve e cinco medalhões em 3D, um por modo. Se o WebGL falhar, fica a imagem de fundo do CSS.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createCoins } from './coins.js?v=10';
+import { createCoins } from './coins.js?v=11';
 
 const canvas = document.getElementById('world'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
