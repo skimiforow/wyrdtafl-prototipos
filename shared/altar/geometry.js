@@ -1,5 +1,5 @@
-// Avalanche: geometria das peças. Tudo é gerado por "loft": um contorno (silhueta) que sobe por um perfil.
-import * as THREE from '../shared/vendor/three.min.js?v=4';
+// Altar (comum a todos os modos): geometria das peças. Tudo é gerado por "loft": um contorno (silhueta) que sobe por um perfil.
+import * as THREE from '../vendor/three.min.js?v=4';
 
 /**
  * Polígono com cantos redondos, no plano do tabuleiro.

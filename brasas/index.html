@@ -1,21 +1,6 @@
 <!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0b1118"><title>Brasas e Geada</title><link rel="stylesheet" href="../shared/style.css?v=4">
-<style>
-.cell { position:relative; display:grid; place-items:center; min-width:0; min-height:0; background:url(../art/tile/cell_empty.webp) center/100% 100%; }
-.cell > i { position:absolute; inset:0; background:center/100% 100% no-repeat; }
-.cell .f { background-image:url(../art/tile/brasas.webp); } .cell .g { background-image:url(../art/tile/geada.webp); }
-/* O brilho pulsa só na opacidade, que não obriga a redesenhar o tabuleiro. */
-.cell .f::after,.cell .g::after { content:''; position:absolute; inset:6%; border-radius:16%; background:radial-gradient(#ffb347aa,#ff6a1a00 70%); animation:ember 1.7s ease-in-out infinite alternate; animation-delay:calc(var(--k)*-.37s); } .cell .g::after { background:radial-gradient(#d8f6ff88,#7fd0ff00 70%); animation-duration:3.1s; }
-@keyframes ember { from { opacity:.1; } }
-.given::before { content:''; position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:12%; box-shadow:inset 0 0 0 max(2px,.35vw) #14181dcc,inset 0 0 0 max(4px,.6vw) #a9824acc; background:radial-gradient(circle at 11% 11%,#e8c37e 0 5%,#0000 6%),radial-gradient(circle at 89% 11%,#e8c37e 0 5%,#0000 6%),radial-gradient(circle at 11% 89%,#e8c37e 0 5%,#0000 6%),radial-gradient(circle at 89% 89%,#e8c37e 0 5%,#0000 6%); }
-.cell.bad::before { content:''; position:absolute; inset:0; z-index:1; border-radius:12%; box-shadow:inset 0 0 0 3px #ff3b2a,inset 0 0 14px #ff3b2a; background:#ff20102e; }
-.cell.hint > i { box-shadow:0 0 0 3px var(--gold),0 0 16px var(--gold); border-radius:12%; }
-.pop > i { animation:pop .2s cubic-bezier(.2,1.8,.4,1); } @keyframes pop { from { transform:scale(.4); } }
-.won .cell > i { animation:cheer .5s calc(var(--k)*14ms) both; } @keyframes cheer { 40% { transform:scale(1.18); filter:brightness(1.5); } }
-.link { position:absolute; z-index:2; --d:min(26px,calc(150px / var(--n))); width:var(--d); height:var(--d); margin:calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius:50%; background:radial-gradient(circle at 35% 30%,#ffe7ab,#c8893a 70%,#7a4a18); box-shadow:0 2px 4px #000c,inset 0 0 0 1px #4a2b0c; color:#2a1503; pointer-events:none; } .link svg { width:100%; height:100%; display:block; }
-.eye { position:absolute; z-index:2; right:0; top:0; min-width:44%; height:44%; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff6da,#d9b778); box-shadow:0 1px 4px #000; color:#2a1503; font:900 clamp(12px,3.6vw,20px)/1 Cinzel,serif; display:grid; place-items:center; pointer-events:none; }
-</style></head>
+<meta name="theme-color" content="#0b1118"><title>Brasas e Geada</title><link rel="stylesheet" href="../shared/style.css?v=5"></head>
 <body>
-<script src="../shared/common.js?v=4"></script><script src="../shared/ui.js?v=4"></script><script src="logic.js?v=4"></script><script src="levels.js?v=4"></script><script src="view.js?v=4"></script>
+<script src="../shared/telemetry.js?v=5"></script><script src="../shared/common.js?v=5"></script><script src="../shared/ui.js?v=5"></script><script src="logic.js?v=5"></script><script src="levels.js?v=5"></script><script type="module" src="view.js?v=5"></script>
 </body></html>

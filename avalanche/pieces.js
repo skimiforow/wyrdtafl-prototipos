@@ -1,10 +1,10 @@
 // Avalanche: aspeto das peças. Cada tipo é um InstancedMesh: 60 peças custam cerca de 20 desenhos.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { loft, roundPoly, radial, merge, tint, bar } from './geometry.js?v=4';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=5';
+import { GOLD, box, runeBody, glyph, medal, iceSlab, enamel, glint } from '../shared/altar/shapes.js?v=5';
 
 export const COLORS = ['#d74527', '#f9d743', '#45ca7f', '#206ff0', '#d774cb'];
 // Uma silhueta por cor, para se distinguirem também sem ver a cor.
-const box = (h) => [[h, h], [-h, h], [-h, -h], [h, -h]];
 const CROSS = [[.18, .44], [-.18, .44], [-.18, .18], [-.44, .18], [-.44, -.18], [-.18, -.18], [-.18, -.44], [.18, -.44], [.18, -.18], [.44, -.18], [.44, .18], [.18, .18]];
 const HEX = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; return [Math.cos(a) * 0.475, Math.sin(a) * 0.475]; });
 const SHAPES = [
@@ -14,23 +14,7 @@ const SHAPES = [
 ];
 // Runas em traços: nem todos os telemóveis têm letra rúnica.
 const GLYPHS = [[[.12, -.2, -.12, 0], [-.12, 0, .12, .2]], [[.1, -.2, -.1, -.05], [-.1, -.05, .1, .05], [.1, .05, -.1, .2]], [[0, -.2, 0, .2], [0, 0, -.14, -.17], [0, 0, .14, -.17]], [[-.11, -.2, -.11, .2], [.11, -.2, .11, .2], [-.11, -.05, .11, .05]], [[0, -.2, .12, -.06], [.12, -.06, -.12, .2], [0, -.2, -.12, -.06], [-.12, -.06, .12, .2]]];
-const GOLD = [1, 0.66, 0.24], IRON = [0.025, 0.03, 0.045];
 
-/** Pedra polida: base escura, chanfro claro, sulco e almofada de esmalte. `b` encurta os recuos nas silhuetas estreitas. */
-function runeBody({ c, b }) {
-  return loft(c, [
-    { o: 0.05 * b, y: 0, c: 0.25 }, { o: 0.005, y: 0.05, c: 0.34 }, { o: 0, y: 0.18, c: 0.62 }, { o: 0.012 * b, y: 0.235, c: 0.92 }, { o: 0.045 * b, y: 0.275, c: 1.3 }, { o: 0.08 * b, y: 0.29, c: 1.3 },
-    { o: 0.105 * b, y: 0.28, c: 0.8 }, { o: 0.125 * b, y: 0.262, c: 0.55 }, { o: 0.15 * b, y: 0.268, c: 0.78 }, { o: 0.15 * b, k: 0.86, y: 0.288, c: 0.98 }, { o: 0.15 * b, k: 0.6, y: 0.306, c: 1.08 }, { o: 0.15 * b, k: 0.3, y: 0.314, c: 1.14 },
-  ], { y: 0.316, c: 1.16 });
-}
-/** Glifo: sulco escuro largo com ouro por dentro, para se ler sobre qualquer cor. */
-function glyph(strokes, k) {
-  const groove = strokes.map(([a, b, c, d]) => bar(a * k, b * k, c * k, d * k, 0.062, [{ y: 0.3, c: 0.02 }, { y: 0.32, c: 0.02 }]));
-  const gold = strokes.map(([a, b, c, d]) => bar(a * k, b * k, c * k, d * k, 0.036, [{ y: 0.31, c: 0.8 }, { o: 0.004, y: 0.33, c: 0.9 }, { o: 0.014, y: 0.338, c: 1 }]));
-  return merge([...groove, ...gold]);
-}
-/** Medalha de ferro e ouro: a base comum da lança e do corvo. */
-const medal = () => loft(radial(() => 0.44), [{ o: 0.05, y: 0, c: [.2, .12, .04] }, { y: 0.06, c: [.5, .3, .1] }, { y: 0.2, c: GOLD }, { o: 0.03, y: 0.26, c: [1, .78, .4] }, { o: 0.075, y: 0.27, c: GOLD }, { o: 0.09, y: 0.225, c: [.3, .18, .06], cut: true }, { o: 0.1, y: 0.22, c: IRON }]);
 /** Argola torcida de dois fios, como os braceletes viking. */
 function armRing() {
   class Strand extends THREE.Curve {
@@ -49,29 +33,12 @@ function crystal() {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   return g.scale(1, 1.05, 1).translate(0, 0.36, 0);
 }
-/** Gelo: placa clara com cristais nos cantos, que se veem mesmo com uma runa em cima. */
-function iceSlab() {
-  const spike = (x, z, h, r) => tint(new THREE.ConeGeometry(r, h, 5).translate(x, h / 2, z), 1.25);
-  return merge([loft(roundPoly(box(0.49), 0.07, 3), [{ y: 0.005, c: 0.7 }, { y: 0.07, c: 1 }, { o: 0.035, y: 0.1, c: 1.5 }, { o: 0.07, y: 0.085, c: 0.9 }]), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b], i) => [spike(a * 0.42, b * 0.42, 0.3 + (i % 2) * 0.07, 0.075), spike(a * 0.33, b * 0.45, 0.17, 0.05), spike(a * 0.46, b * 0.31, 0.2, 0.05)])]);
-}
-
 /**
  * Prepara todos os tipos de peça.
  * @param {THREE.Object3D} parent Onde entram (a mesa). @param {object} tex Texturas. @param {THREE.Material} metal Metal partilhado com o altar.
  */
 export function createPieces(parent, tex, metal) {
-  const glint = { value: -99 }, batches = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), size = new THREE.Vector3(), color = new THREE.Color();
-  /** Esmalte: orla luminosa e um reflexo que atravessa o altar de vez em quando. */
-  const enamel = (o) => {
-    const m = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.2, metalness: 0.02, envMapIntensity: 1 }, o));
-    m.onBeforeCompile = (s) => {
-      s.uniforms.uGlint = glint;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAlong;\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);\n#else\nvec4 wp = modelMatrix * vec4(transformed, 1.0);\n#endif\nvAlong = wp.xz;\n#ifdef USE_INSTANCING\nvSpot = vec3(wp.xz - (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz, transformed.y);\n#else\nvSpot = vec3(0.0);\n#endif');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlint;\nvarying vec2 vAlong;\nvarying vec3 vSpot;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));\ntotalEmissiveRadiance += diffuseColor.rgb * (0.10 + 0.35 * rim * rim);\n// Crescente de brilho no alto da almofada, sempre do lado da luz, rode a mesa como rodar.\nfloat gloss = smoothstep(0.335, 0.30, length(vSpot.xy)) * smoothstep(0.25, 0.36, length(vSpot.xy - vec2(0.05, 0.13))) * smoothstep(0.255, 0.275, vSpot.z);\ntotalEmissiveRadiance += vec3(1.0, 0.98, 0.94) * 0.34 * gloss;\ntotalEmissiveRadiance += vec3(1.0, 0.95, 0.85) * 0.5 * smoothstep(0.55, 0.0, abs(vAlong.x + vAlong.y * 0.6 - uGlint));');
-    };
-    return m;
-  };
+  const batches = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), size = new THREE.Vector3(), color = new THREE.Color();
   const batch = (name, geometry, material, order = 0, cap = 80) => {
     const mesh = new THREE.InstancedMesh(geometry, material, cap);
     mesh.setColorAt(0, color.set('#fff')); mesh.frustumCulled = false; mesh.renderOrder = order; mesh.count = 0; mesh.visible = false;

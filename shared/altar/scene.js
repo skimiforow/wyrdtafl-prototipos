@@ -1,6 +1,6 @@
-// Avalanche: cena 3D, câmara, luzes e o altar (mesa, moldura, portão).
-import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { loft, roundPoly, merge, tint } from './geometry.js?v=4';
+// Altar (comum a todos os modos): cena 3D, câmara, luzes e o altar (mesa, moldura, portão).
+import * as THREE from '../vendor/three.min.js?v=4';
+import { loft, roundPoly, merge, tint } from './geometry.js?v=5';
 
 const BEAM = 0.34, GAP = 0.03, TOP = 0.24, DEPTH = 1.7;
 
@@ -42,9 +42,9 @@ function frameGeometry(half, profile, repeat) {
 /**
  * Cria a cena. Lança um erro se não houver WebGL.
  * @param {HTMLCanvasElement} canvas Destino. @param {HTMLElement} host Zona livre onde o altar se centra (o canvas é maior do que ela).
- * @param {object} tex Texturas.
+ * @param {object} tex Texturas. @param {{tiles?:boolean}} options `tiles: false` deixa o fundo livre para um chão próprio (o gelo do Drakkar).
  */
-export function createScene(canvas, host, tex) {
+export function createScene(canvas, host, tex, { tiles: paved = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0, 0); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 90), board = new THREE.Group();
@@ -66,14 +66,18 @@ export function createScene(canvas, host, tex) {
   const pit = new THREE.MeshBasicMaterial({ color: '#0b1016' });
   const flow = tex.chevron, gate = new THREE.MeshBasicMaterial({ map: flow, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
   const spill = new THREE.MeshBasicMaterial({ map: tex.spark, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
-  let own = [], n = 7, portal = null, W = 1, H = 1, extraTop = 0, stageH = 1, ratio = Math.min(2, devicePixelRatio || 1), lit = 0;
+  // Cortina de luz: forte na soleira e a desfazer-se para cima e para os lados. Desvanece pela transparência, porque o canvas é transparente
+  // e o preto taparia a imagem de fundo.
+  const veil = document.createElement('canvas'); veil.width = veil.height = 64; { const x = veil.getContext('2d'), fade = (g, stops) => { stops.forEach(([k, a]) => g.addColorStop(k, `rgba(255,255,255,${a})`)); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }; fade(x.createLinearGradient(0, 64, 0, 0), [[0, 0.9], [0.3, 0.4], [1, 0]]); x.globalCompositeOperation = 'destination-in'; fade(x.createLinearGradient(0, 0, 64, 0), [[0, 0], [0.2, 1], [0.8, 1], [1, 0]]); }
+  const curtain = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(veil), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  let own = [], n = 7, portal = null, W = 1, H = 1, extraTop = 0, stageH = 1, ratio = Math.min(2, devicePixelRatio || 1), lit = 0, run = 0;
 
   /** Refaz o altar para um nível e liberta o anterior. */
   function build(size, gateway) {
     own.forEach((o) => { board.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.isInstancedMesh) x.dispose(); }); });
     own = []; n = size; portal = gateway;
     const add = (o) => { board.add(o); own.push(o); return o; }, half = n / 2 + GAP, m4 = new THREE.Matrix4(), color = new THREE.Color();
-    const tiles = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(0.985, 0.985).rotateX(-Math.PI / 2), floor, n * n));
+    const tiles = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(0.985, 0.985).rotateX(-Math.PI / 2), floor, n * n)); tiles.visible = paved;
     for (let i = 0; i < n * n; i++) {
       const x = i % n, y = Math.floor(i / n);
       tiles.setMatrixAt(i, m4.makeTranslation(x - (n - 1) / 2, 0, y - (n - 1) / 2));
@@ -102,7 +106,8 @@ export function createScene(canvas, host, tex) {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len * 2, uv.getY(i));
     door.add(new THREE.Mesh(sill, gate));
     const light = new THREE.Mesh(new THREE.PlaneGeometry(len + 1.4, 2.4).rotateX(-Math.PI / 2).translate(0, TOP + 0.07, 0), spill); light.renderOrder = 5;
-    door.add(light);
+    const rays = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, 1.3).translate(0, TOP + 0.7, 0), curtain); rays.renderOrder = 6;
+    door.add(light, rays);
     return door;
   }
 
@@ -154,14 +159,15 @@ export function createScene(canvas, host, tex) {
     if (!ray.ray.intersectPlane(plane, hit)) return [-9, -9];
     board.worldToLocal(hit); return [hit.x + (n - 1) / 2, hit.z + (n - 1) / 2];
   }
-  /** Acende (1) ou apaga (0) o portão e faz correr as setas. */
+  /** O portão chama sempre a atenção: respira em âmbar e, virado para baixo (1), arde em ouro com as setas mais depressa. */
   function glowGate(target, now, dt) {
     if (!portal) return;
     lit += (target - lit) * Math.min(1, dt / 160);
-    const pulse = 0.85 + 0.15 * Math.sin(now / 260);
-    flow.offset.y = (now / 1100) % 0.5;
-    gate.color.setRGB(0.12 + 1.5 * lit, 0.5 + 0.6 * lit, 0.62 - 0.4 * lit);
-    spill.color.setRGB(1.0 * lit * pulse, 0.55 * lit * pulse, 0.12 * lit * pulse);
+    const beat = 0.5 + 0.5 * Math.sin(now / 420), glow = (0.5 + 0.35 * beat) * (1 - lit) + (1 + 0.25 * beat) * lit;
+    run = (run + (dt / 1100) * (0.6 + 0.8 * lit)) % 0.5; flow.offset.y = run;
+    gate.color.setRGB(1.5 * glow, 0.85 * glow, 0.22 * glow);
+    spill.color.setRGB(glow, 0.52 * glow, 0.12 * glow);
+    curtain.color.setRGB(0.75 * glow, 0.4 * glow, 0.1 * glow);
   }
   return { renderer, scene, camera, board, metal, build, resize, lowerQuality, aim, project, unproject, glowGate, get ratio() { return ratio; }, render: () => renderer.render(scene, camera) };
 }

@@ -15,12 +15,14 @@
    * O tempo só conta com o ecrã visível e um toque nos últimos 30 s, para um telemóvel esquecido não contar.
    * @param {string} game 'fio' ou 'avalanche'.
    */
+  const T = window.Telemetry; // opcional: os testes e o painel correm sem ele
   function openLog(game) {
     let lastTouch = Date.now();
     const bump = (key, by = 1) => {
       const all = store.get('log', {}), k = [player() || '?', game, day()].join('|');
       const row = all[k] || {};
       row[key] = (row[key] || 0) + by;
+      if (T) { if (key === 'lost') T.stop('lost'); else if (key.startsWith('skip_')) T.stop('skip'); else if (key === 'hints' || key === 'rotations') T.count(key); }
       all[k] = row;
       store.set('log', all);
     };
@@ -195,8 +197,9 @@
       saga, log,
       // ?n=12 abre um nível à escolha, para testar.
       first: Number(q.get('n')) || (saga ? at.n : progress.level(mode)),
-      title: (n) => (saga ? 'Saga · ' + k : 'Nível ' + n),
-      won: (n, rec) => { if (rec) scores.put(mode, n, rec); log.bump('won'); if (saga) log.bump('won_' + mode); progress.setLevel(key, Math.max(progress.level(key), (saga ? k : n) + 1)); },
+      // Cada ecrã pede o título ao abrir um nível: é aí que o registo do teste começa a contar.
+      title: (n) => { T?.start(mode, n, saga ? k : 0); return saga ? 'Saga · ' + k : 'Nível ' + n; },
+      won: (n, rec) => { T?.stop('won', rec); if (rec) scores.put(mode, n, rec); log.bump('won'); if (saga) log.bump('won_' + mode); progress.setLevel(key, Math.max(progress.level(key), (saga ? k : n) + 1)); },
       next: (n, load) => (saga ? goto(k + 1) : load(n + 1)),
     };
   }
@@ -210,5 +213,22 @@
     label();
   }
 
-  window.Wyrd = { MODES, scores, leave, sagaLevel, session, duration, wireSound, store, day, player, openLog, progress, sound, buzz };
+  // --- Ecrã inteiro ---
+  // O browser sai do ecrã inteiro ao mudar de página e só o deixa pedir num toque: guarda-se a escolha e pede-se outra vez no primeiro.
+  const enterFull = () => document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => store.set('full', true), () => {}); // recusado, não fica guardado
+  if (document.fullscreenEnabled) {
+    addEventListener('pointerup', (e) => { if (e.target.closest?.('.full')) return; if (store.get('full', false) && !document.fullscreenElement) enterFull(); }, true); // em todos os toques: logo a seguir a mudar de página o primeiro pedido pode ser recusado
+    // Sair pelo gesto do sistema também conta como escolha. A espera distingue-o de uma mudança de página, onde isto já não chega a correr.
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setTimeout(() => { if (!document.fullscreenElement) store.set('full', false); }, 400); });
+  }
+  /** Ecrã inteiro ao entrar no jogo, exceto para quem já escolheu sair dele. Tem de ser chamada dentro de um toque. */
+  const autoFull = () => { if (document.fullscreenEnabled && !document.fullscreenElement && store.get('full', true)) enterFull(); };
+  /** Liga um botão de ecrã inteiro; esconde-o onde o browser não deixa (iPhone). @param {HTMLElement} btn Botão. */
+  function wireFull(btn) {
+    btn.hidden = !document.fullscreenEnabled;
+    const label = () => { const on = !!document.fullscreenElement; btn.setAttribute('aria-label', on ? 'Sair do ecrã inteiro' : 'Ecrã inteiro'); btn.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`; };
+    btn.addEventListener('click', () => { if (document.fullscreenElement) { store.set('full', false); document.exitFullscreen(); } else enterFull(); });
+    document.addEventListener('fullscreenchange', label); label();
+  }
+  window.Wyrd = { MODES, scores, leave, sagaLevel, session, duration, wireSound, wireFull, autoFull, store, day, player, openLog, progress, sound, buzz };
 })();

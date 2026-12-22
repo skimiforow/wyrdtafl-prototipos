@@ -27,8 +27,9 @@
     all.forEach((n) => { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', n === player()); b.onclick = () => { sound.click(); store.set('player', n); enter(); }; box.append(b); });
     $('name').placeholder = all.length ? 'Novo perfil' : 'O teu nome';
   }
+  $('notice').hidden = !Telemetry.on; // só se avisa quando há mesmo envio
   $('name').oninput = () => { if (store.get('names', []).length) $('play').hidden = !$('name').value.trim(); };
-  function enter() { $('name').blur(); $('name').value = ''; sound.play('horn', 0.45); openMenu(); }
+  function enter() { Wyrd.autoFull(); $('name').blur(); $('name').value = ''; sound.play('horn', 0.45); Telemetry.event('enter', { profiles: store.get('names', []).length }); openMenu(); }
   $('swap').onclick = () => { sound.click(); profiles(true); };
   $('enter').onsubmit = (e) => {
     e.preventDefault();
@@ -60,7 +61,7 @@
     $('sagaNext').textContent = r ? `A bater: ${r.who}, ${scores.text(at.mode, r.v)}` : 'A seguir: ' + UI.MODES[at.mode].name;
     const box = $('modes'); box.textContent = '';
     order.map((i) => MODES[i]).forEach((m) => {
-      const b = el('button'), im = el('img'); im.src = art('item/emblem_' + m); im.alt = '';
+      const b = el('button'), im = el('img'); im.src = window.Medals?.[m] || art('item/emblem_' + m); im.dataset.mode = m; im.alt = '';
       b.append(im, el('b', '', UI.MODES[m].short), el('small', '', 'Nível ' + Wyrd.progress.level(m)));
       b.onclick = () => { sound.click(); openMode(m); };
       box.append(b);
@@ -99,37 +100,48 @@
     p.append(detail, go);
   }
 
-  /** Salão: totais de cada pessoa, níveis a reconquistar e partilha entre telemóveis. */
-  function openHall() {
-    const p = sheet('Salão dos heróis', art('item/emblem_saga')), all = store.get('scores', {}), who = {}, lost = [];
-    for (const m of MODES) for (const n in all[m] || {}) {
+  /** Totais de cada pessoa, em todos os modos ou só num. @returns {{rows:object[],lost:object[]}} linhas por ordem e níveis que o jogador perdeu */
+  function standings(only) {
+    const all = store.get('scores', {}), who = {}, lost = [];
+    for (const m of only ? [only] : MODES) for (const n in all[m] || {}) {
       const t = scores.table(m, n), at = t.findIndex((x) => x.me);
-      t.forEach((x, i) => { const w = (who[x.who] = who[x.who] || { stars: 0, levels: 0, first: 0, me: x.me }); w.stars += x.s; w.levels++; if (!i && t.length > 1) w.first++; });
+      t.forEach((x, i) => { const w = (who[x.who] = who[x.who] || { who: x.who, stars: 0, levels: 0, first: 0, me: x.me }); w.stars += x.s; w.levels++; if (!i && t.length > 1) w.first++; });
       if (at > 0) lost.push({ m, n, best: t[0] });
     }
-    const rows = Object.entries(who).sort((a, b) => b[1].stars - a[1].stars || b[1].first - a[1].first);
-    if (!rows.length) p.append(el('p', '', 'Ainda ninguém terminou um nível. O primeiro lugar está livre.'));
-    else {
-      const t = el('table', 'heroes'), h = t.insertRow(); ['', 'Estrelas', 'Níveis', '1.º lugar'].forEach((x) => h.append(el('th', '', x)));
-      rows.forEach(([name, w]) => { const tr = t.insertRow(); if (w.me) tr.className = 'me'; [name, w.stars, w.levels, w.first].forEach((x) => tr.append(el('td', '', x))); });
-      p.append(t);
-    }
-    if (lost.length) {
-      const b = el('div', 'beat'); b.append(el('h3', '', 'A reconquistar'));
-      lost.slice(-4).forEach((x) => { const a = el('a'); a.href = `${x.m}/index.html?n=${x.n}`; a.append(el('b', '', `${UI.MODES[x.m].short} ${x.n}`), el('span', '', `${x.best.who} · ${scores.text(x.m, x.best.v)}`)); b.append(a); });
-      p.append(b);
-    }
-    if (who[player()]) {
-      p.append(el('p', '', 'Para comparar com outro telemóvel, envia o teu convite. Quem o abrir vê os teus resultados.'));
-      const s = button('Enviar convite', { gold: true });
-      s.onclick = async () => {
-        const url = location.href.split('#')[0] + '#r=' + scores.pack();
-        try { if (navigator.share) await navigator.share({ title: 'Wyrdtafl', text: player() + ' desafia-te no Wyrdtafl!', url }); else { await navigator.clipboard.writeText(url); toast('Convite copiado. Cola-o numa mensagem.'); } }
-        catch (e) { if (e.name !== 'AbortError') prompt('Copia este convite:', url); }
-      };
-      p.append(s);
-    }
-    const data = el('a', '', 'Dados do teste'); data.href = 'results.html'; p.append(data);
+    return { rows: Object.values(who).sort((a, b) => b.stars - a.stars || b.first - a.first || b.levels - a.levels), lost };
+  }
+  /** Salão: classificação geral e por jogo, níveis a reconquistar e convite. */
+  function openHall() {
+    Telemetry.event('hall');
+    const p = sheet('Salão dos heróis', art('item/emblem_saga')), tabs = el('div', 'tabs'), body = el('div', 'hall');
+    tabs.setAttribute('role', 'tablist');
+    const show = (only) => {
+      const { rows, lost } = standings(only); body.replaceChildren(el('h3', '', only ? UI.MODES[only].name : 'Classificação geral'));
+      if (!rows.length) body.append(el('p', '', only ? 'Ainda ninguém terminou um nível deste jogo.' : 'Ainda ninguém terminou um nível. O primeiro lugar está livre.'));
+      else {
+        const list = el('ol', 'rank heroes');
+        rows.forEach((w, i) => { const li = el('li', w.me ? 'me' : ''), txt = el('div'); txt.append(el('b', '', w.who), el('small', '', `${w.levels} ${w.levels === 1 ? 'nível' : 'níveis'} · ${w.first} em 1.º lugar`)); li.append(el('i', 'place p' + (i + 1), i + 1), txt, el('span', 'val', w.stars + ' ★')); list.append(li); });
+        body.append(list);
+      }
+      if (lost.length) {
+        const b = el('div', 'beat'); b.append(el('h3', '', 'A reconquistar'));
+        lost.slice(-3).forEach((x) => { const a = el('a'); a.href = `${x.m}/index.html?n=${x.n}`; a.append(el('b', '', `${UI.MODES[x.m].short} ${x.n}`), el('span', '', `${x.best.who} · ${scores.text(x.m, x.best.v)}`)); b.append(a); });
+        body.append(b);
+      }
+    };
+    [null, ...MODES].forEach((m) => {
+      const b = el('button'), im = el('img'); im.src = m ? window.Medals?.[m] || art('item/emblem_' + m) : art('item/emblem_saga'); im.alt = ''; b.append(im, el('span', '', m ? UI.MODES[m].short : 'Geral'));
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', !m); b.onclick = () => { sound.click(); [...tabs.children].forEach((c) => c.setAttribute('aria-selected', c === b)); show(m); }; tabs.append(b);
+    });
+    show(null); p.append(tabs, body);
+    const s = button('Enviar convite', { gold: true });
+    s.onclick = async () => {
+      // O convite leva só o nome e os resultados de quem o envia, nunca os dos outros.
+      const url = location.href.split('#')[0] + '#r=' + scores.pack(); Telemetry.event('invite');
+      try { if (navigator.share) await navigator.share({ title: 'Wyrdtafl', text: player() + ' desafia-te no Wyrdtafl!', url }); else { await navigator.clipboard.writeText(url); toast('Convite copiado. Cola-o numa mensagem.'); } }
+      catch (e) { if (e.name !== 'AbortError') prompt('Copia este convite:', url); }
+    };
+    p.append(el('p', 'note', 'Quem abrir o convite compara-se contigo.'), s);
   }
   function toast(text) { document.querySelector('.toast')?.remove(); const t = el('div', 'toast', text); t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 4500); }
   /** Convite recebido: junta os resultados e limpa o endereço, para não os voltar a juntar. */
@@ -137,14 +149,41 @@
     const m = location.hash.match(/^#r=([\w-]+)$/);
     if (!m) return;
     history.replaceState(null, '', location.pathname);
-    const got = scores.unpack(m[1]);
+    const got = scores.unpack(m[1]); Telemetry.event('invited', { from: got?.who, count: got?.count });
     toast(!got ? 'Este convite não se consegue ler.' : got.count ? `${got.who} desafia-te: ${got.count} ${got.count === 1 ? 'nível' : 'níveis'} para bater.` : `${got.who} ainda não tem resultados.`);
     if (!$('menu').hidden) render();
   }
 
+  /** Fumo a sair do logótipo: uma camada por trás das letras e outra, mais fina, pela frente. */
+  function smoke() {
+    const logo = document.querySelector('.logo'), puff = new Image(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    puff.src = art('ui/fog');
+    const layer = (count, alpha, first) => {
+      const cv = el('canvas'), cx = cv.getContext('2d'); first ? logo.prepend(cv) : logo.append(cv);
+      const born = (p, age) => Object.assign(p, { x: 0.18 + Math.random() * 0.64, age, life: 4200 + Math.random() * 3600, r: 0.07 + Math.random() * 0.08, drift: (Math.random() - 0.4) * 0.16, spin: (Math.random() - 0.5) * 1.6, warm: Math.random() < 0.35 });
+      const list = Array.from({ length: count }, () => born({}, Math.random() * 7000));
+      return (dt, now) => {
+        const w = Math.round(cv.clientWidth), h = Math.round(cv.clientHeight);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        cx.clearRect(0, 0, w, h);
+        for (const p of list) {
+          if ((p.age += dt) > p.life) born(p, 0);
+          const k = p.age / p.life, y = 0.8 - k * 0.7, x = p.x + p.drift * k + Math.sin(now / 1700 + p.spin * 5) * 0.025 * k, r = w * p.r * (0.55 + k * 1.7);
+          cx.save(); cx.globalAlpha = alpha * Math.sin(Math.PI * Math.pow(k, 0.55)); cx.translate(x * w, y * h); cx.rotate(p.spin * k * 2); cx.drawImage(puff, -r, -r, r * 2, r * 2); cx.restore();
+          // Junto às letras o fumo apanha a luz das brasas.
+          if (p.warm && k < 0.3) { const g = cx.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * 0.6); g.addColorStop(0, `rgba(255,140,50,${1.4 * alpha * (1 - k / 0.3)})`); g.addColorStop(1, 'rgba(255,120,30,0)'); cx.fillStyle = g; cx.fillRect(x * w - r, y * h - r, r * 2, r * 2); }
+        }
+      };
+    };
+    const back = layer(20, 0.24, true), front = layer(8, 0.1);
+    let last = performance.now();
+    puff.onload = () => (function frame(now) { if (!calm) requestAnimationFrame(frame); if (now - last < 30 && !calm) return; const dt = Math.min(80, Math.max(0, now - last)); last = now; if (document.hidden || $('opening').hidden) return; back(dt, now); front(dt, now); })(performance.now());
+  }
+  smoke();
+
   $('who').onclick = () => { sound.click(); openOpening(true); };
   $('hall').onclick = () => { sound.click(); openHall(); };
-  Wyrd.wireSound($('sound'));
+  Wyrd.wireSound($('sound')); document.querySelectorAll('.full').forEach(Wyrd.wireFull);
   let entered = false; try { entered = !!sessionStorage.getItem('wyrd.entered'); } catch (e) { /* sem sessão */ }
   // Quem volta de um jogo vai direto ao menu; a abertura é só para quem chega.
   if (entered && player()) { $('opening').hidden = true; openMenu(true); } else openOpening();

@@ -1,10 +1,10 @@
 // Avalanche: junta a cena, as peças, os efeitos e o toque. As regras vivem em logic.js, que devolve os acontecimentos a animar.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { loadTextures } from './textures.js?v=4';
-import { createScene } from './scene.js?v=4';
-import { createPieces, COLORS } from './pieces.js?v=4';
-import { createEffects } from './effects.js?v=4';
-import { createHud } from './hud.js?v=4';
+import { loadTextures } from '../shared/altar/textures.js?v=5';
+import { createScene } from '../shared/altar/scene.js?v=5';
+import { createPieces, COLORS } from './pieces.js?v=5';
+import { createEffects } from '../shared/altar/effects.js?v=5';
+import { createHud } from './hud.js?v=5';
 
 const A = AvaLogic, { store, sound, buzz } = Wyrd;
 const ui = UI.mount('avalanche', []), ses = Wyrd.session('avalanche'), log = ses.log;
@@ -67,6 +67,8 @@ async function start() {
     ice = g.ice.slice(); iceBorn = [];
     view.build(g.n, lv.portal); hud.reset(); ui.title(ses.title(k)); ui.tip(TIPS[k] || ''); ui.rival(k); showHud(g.got);
     view.resize(); touch(); enter();
+    // Ao abrir, duas ondas de luz mostram por onde se sai.
+    if (lv.portal && !calm) [650, 1050].forEach((ms) => later(ms, () => fx.ring(...gateAt(lv.portal.cells), 1.7, '#ffc04a', 700)));
   }
   /** Entrada: as peças assentam em onda. É só aparência e não bloqueia o primeiro toque. */
   function enter() {
@@ -93,7 +95,9 @@ async function start() {
   const swing = (t) => 1 + 2.1 * Math.pow(t - 1, 3) + 1.1 * Math.pow(t - 1, 2);
   function shake(power) { if (!calm) { jolt.t = 0; jolt.power = Math.min(0.16, power); } }
 
-  let last = 0, slow = 0, seen = 0, wasActive = false, nextSweep = performance.now() + 2500;
+  let last = 0, slow = 0, seen = 0, wasActive = false, nextSweep = performance.now() + 2500, nextEmber = 0;
+  /** Meio do portão (ou de algumas das suas casas), já em cima da moldura. */
+  function gateAt(cells) { const [dr, dc] = A.DIRS[lv.portal.side], ps = cells.map(local); return [ps.reduce((s, p) => s + p[0], 0) / ps.length + dc * 0.75, ps.reduce((s, p) => s + p[1], 0) / ps.length + dr * 0.75]; }
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden) { last = now; wasActive = false; return; }
@@ -123,6 +127,8 @@ async function start() {
     const t = (now - nextSweep) / 900;
     pieces.glint.value = !calm && t > 0 && t < 1 ? -8 + t * 16 : -99;
     if (t >= 1) nextSweep = now + 5500;
+    // Fagulhas a sair pelo portão, para o olho o encontrar mesmo com o altar cheio.
+    if (lv.portal && !calm && now > nextEmber) { nextEmber = now + 1300; const c = lv.portal.cells[Math.floor(Math.random() * lv.portal.cells.length)]; fx.sparkle(...gateAt([c]), '#ffb648', 3, 0.7); }
     pieces.begin();
     const pulse = hintPair ? 0.5 + 0.5 * Math.sin(now / 170) : 0;
     for (const sp of sprites.values()) {

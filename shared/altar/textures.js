@@ -1,10 +1,10 @@
-// Avalanche: imagens e texturas. As pintadas vêm de art/; o resto desenha-se aqui em canvas.
-import * as THREE from '../shared/vendor/three.min.js?v=4';
+// Altar (comum a todos os modos): imagens e texturas. As pintadas vêm de art/; o resto desenha-se aqui em canvas.
+import * as THREE from '../vendor/three.min.js?v=4';
 
-const image = (path) => new Promise((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = '../art/' + path + '.webp'; });
+export const image = (path) => new Promise((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = '../art/' + path + '.webp'; });
 
 /** Textura desenhada em canvas, pronta a repetir. */
-function canvas(w, h, draw, repeat) {
+export function canvas(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
