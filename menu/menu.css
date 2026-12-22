@@ -26,18 +26,18 @@ body.home { position:fixed; inset:0; overflow:hidden; background:#0b1118 url(../
 .saga:active { transform:scale(.98); }
 .saga > img { width:100%; animation:bob 4s ease-in-out infinite alternate; filter:drop-shadow(0 6px 8px #000) drop-shadow(0 0 14px #ffb03a66); }
 @keyframes bob { from { transform:translateY(4px) rotate(-2deg); } to { transform:translateY(-5px) rotate(2deg); } }
-.saga h2 { font-size:clamp(40px,13vw,58px); line-height:1; font-weight:900; } .saga p { margin:4px 0 0; } .saga .next { color:var(--gold); font-weight:700; }
+.saga h2 { font-size:clamp(40px,calc(var(--w)*.13),58px); line-height:1; font-weight:900; } .saga p { margin:4px 0 0; } .saga .next { color:var(--gold); font-weight:700; }
 .saga .btn { grid-column:1/3; justify-self:center; min-width:76%; margin-bottom:-6px; animation:call 1.8s ease-in-out infinite alternate; }
 @keyframes call { to { filter:brightness(1.18) drop-shadow(0 0 12px #ffae3a); } }
 .menu h3 { font-size:17px; color:#ffe2a0; text-shadow:var(--shadow); margin-top:4px; }
 .modes { width:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:8px 0; }
 .modes button { width:33.33%; border:0; background:none; padding:0; display:grid; justify-items:center; text-shadow:var(--shadow); transition:transform .1s; } .modes button:active { transform:scale(.94); }
-.modes img { width:min(27vw,13.5vh,150px); aspect-ratio:1; filter:drop-shadow(0 6px 7px #000c); } .modes b { font:800 16px/1.1 Cinzel,serif; color:#ffe9bd; margin-top:-2px; } .modes small { font-size:13px; color:var(--dim); }
+.modes img { width:min(calc(var(--w)*.27),calc(var(--h)*.135),150px); aspect-ratio:1; filter:drop-shadow(0 6px 7px #000c); } .modes b { font:800 16px/1.1 Cinzel,serif; color:#ffe9bd; margin-top:-2px; } .modes small { font-size:13px; color:var(--dim); }
 
-.panel.wide { max-width:440px; max-height:92vh; grid-template-rows:auto; padding:42px 26px 30px; gap:12px; }
+.panel.wide { max-width:440px; max-height:calc(var(--h)*.92); grid-template-rows:auto; padding:42px 26px 30px; gap:12px; }
 .panel .close { position:absolute; right:2px; top:2px; }
 .panel.wide > img { width:112px; margin-top:-84px; filter:drop-shadow(0 6px 8px #000); }
-.levels { width:100%; max-height:33vh; overflow:auto; display:grid; grid-template-columns:repeat(5,1fr); gap:7px; padding:2px; }
+.levels { width:100%; max-height:calc(var(--h)*.33); overflow:auto; display:grid; grid-template-columns:repeat(5,1fr); gap:7px; padding:2px; }
 .levels button { border:0; min-width:0; min-height:56px; border-radius:10px; background:#120d08c9; box-shadow:inset 0 0 0 1px #8a6a38; display:grid; place-content:center; justify-items:center; font:800 18px/1.1 Cinzel,serif; padding:0; } .levels small { font:12px/1 system-ui; color:var(--gold); letter-spacing:-1px; min-height:12px; }
 .levels .lost { box-shadow:inset 0 0 0 2px #d9674a; } .levels .top { box-shadow:inset 0 0 0 2px var(--gold); } .levels [aria-pressed=true] { background:#7a4e12; }
 .detail { width:100%; display:grid; justify-items:center; gap:8px; } .detail h3 { color:#ffe2a0; font-size:17px; }
@@ -53,6 +53,7 @@ body.home { position:fixed; inset:0; overflow:hidden; background:#0b1118 url(../
 	body.home { background:#0b1118; } body.home::before { content:''; position:fixed; inset:-8%; background:url(../art/bg/altar_aurora.webp) center/cover; filter:blur(26px) brightness(.5); }
 	#world { left:calc(50vw - 37vh); width:74vh; -webkit-mask:linear-gradient(90deg,#0000,#000 10% 90%,#0000); mask:linear-gradient(90deg,#0000,#000 10% 90%,#0000); }
 }
-@media (min-height:1000px) and (min-width:700px) { .menu,.enter,.panel.wide { zoom:1.35; } }
-@media (min-height:1500px) and (min-width:1000px) { .menu,.enter,.panel.wide { zoom:1.8; } }
+.enter { --k:var(--z,1); zoom:var(--k); }
+/* O menu tem de caber inteiro, por isso também pode encolher. */
+.menu { --k:var(--zm,1); --w:calc(100vw / var(--k)); --h:calc(100vh / var(--k)); zoom:var(--k); } .menu .tools { zoom:1; }
 .notice { margin:4px auto 0; max-width:300px; text-align:center; font-size:13px; line-height:1.35; color:#c9c2b2; text-shadow:0 1px 4px #000; }

@@ -54,12 +54,17 @@
       // As estrelas e o valor podem vir de tentativas diferentes: nunca se perde uma estrela por ir mais depressa.
       row[who] = Object.assign({}, win ? rec : old, { s: Math.max(rec.s, old ? old.s : 0) });
       store.set('scores', all);
+      // Só vai para a classificação online quem joga neste telemóvel, não os resultados que chegaram num convite.
+      if (who === player()) { window.Service?.pending(who, mode, n); window.Service?.sync(); }
       return win;
     },
     /** Classificação de um nível, do melhor para o pior. @returns {{who:string,v:number,t:number,s:number,me:boolean}[]} */
     table(mode, n) {
-      const row = (store.get('scores', {})[mode] || {})[n] || {}, me = player() || 'Viajante';
-      return Object.keys(row).map((who) => Object.assign({ who, me: who === me }, row[who])).sort((a, b) => (better(mode, a, b) ? -1 : 1));
+      const row = (store.get('scores', {})[mode] || {})[n] || {}, me = player() || 'Viajante', top = window.Service?.top, mine = store.get('names', []);
+      // Com classificação online, os daqui vêm do telemóvel (sempre atuais) e os outros do servidor.
+      const here = Object.keys(row).filter((who) => !top || who === me || mine.includes(who)), ids = here.map((who) => window.Service?.id(who));
+      const others = ((top?.niveis[mode] || {})[n] || []).filter((x) => !ids.includes(x.id));
+      return here.map((who) => Object.assign({ who, me: who === me }, row[who])).concat(others.map((x) => ({ ...x, me: false }))).sort((a, b) => (better(mode, a, b) ? -1 : 1));
     },
     /** Melhor resultado dos outros, para mostrar quem há a bater. */
     rival(mode, n) { return scores.table(mode, n).find((x) => !x.me) || null; },
@@ -212,6 +217,14 @@
     btn.onclick = () => { store.set('sound', !store.get('sound', true)); label(); };
     label();
   }
+
+  // --- Escala ---
+  /** Tamanho dos painéis (--z) e do menu (--zm), desenhados para 430x900. Só mexe em tablets e computadores; um telemóvel fica como está. */
+  function fit() {
+    const w = innerWidth, h = innerHeight, k = Math.min(w, h) < 560 ? 1 : Math.min(w / 430, h / 900, 2.2), css = document.documentElement.style;
+    css.setProperty('--z', Math.max(1, k).toFixed(3)); css.setProperty('--zm', Math.max(0.75, k).toFixed(3));
+  }
+  fit(); addEventListener('resize', fit);
 
   // --- Ecrã inteiro ---
   // O browser sai do ecrã inteiro ao mudar de página e só o deixa pedir num toque: guarda-se a escolha e pede-se outra vez no primeiro.

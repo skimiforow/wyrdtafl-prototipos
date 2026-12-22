@@ -108,6 +108,9 @@
       t.forEach((x, i) => { const w = (who[x.who] = who[x.who] || { who: x.who, stars: 0, levels: 0, first: 0, me: x.me }); w.stars += x.s; w.levels++; if (!i && t.length > 1) w.first++; });
       if (at > 0) lost.push({ m, n, best: t[0] });
     }
+    // Online, as contas vêm feitas do servidor: dez melhores e, se for o caso, o lugar de quem joga.
+    const top = window.Service?.top, list = top && (only ? top.modos[only] : top.geral);
+    if (list) { const id = Service.id(player()); return { rows: list.map((x) => ({ ...x, me: !!id && x.id === id })), lost }; }
     return { rows: Object.values(who).sort((a, b) => b.stars - a.stars || b.first - a.first || b.levels - a.levels), lost };
   }
   /** Salão: classificação geral e por jogo, níveis a reconquistar e convite. */
@@ -116,11 +119,11 @@
     const p = sheet('Salão dos heróis', art('item/emblem_saga')), tabs = el('div', 'tabs'), body = el('div', 'hall');
     tabs.setAttribute('role', 'tablist');
     const show = (only) => {
-      const { rows, lost } = standings(only); body.replaceChildren(el('h3', '', only ? UI.MODES[only].name : 'Classificação geral'));
+      const { rows, lost } = standings(only); body.replaceChildren(el('h3', '', (window.Service?.top ? 'Top 10 · ' : '') + (only ? UI.MODES[only].name : 'Geral')));
       if (!rows.length) body.append(el('p', '', only ? 'Ainda ninguém terminou um nível deste jogo.' : 'Ainda ninguém terminou um nível. O primeiro lugar está livre.'));
       else {
         const list = el('ol', 'rank heroes');
-        rows.forEach((w, i) => { const li = el('li', w.me ? 'me' : ''), txt = el('div'); txt.append(el('b', '', w.who), el('small', '', `${w.levels} ${w.levels === 1 ? 'nível' : 'níveis'} · ${w.first} em 1.º lugar`)); li.append(el('i', 'place p' + (i + 1), i + 1), txt, el('span', 'val', w.stars + ' ★')); list.append(li); });
+        rows.forEach((w, i) => { const li = el('li', w.me ? 'me' : ''), txt = el('div'); txt.append(el('b', '', w.who), el('small', '', `${w.levels} ${w.levels === 1 ? 'nível' : 'níveis'} · ${w.first} em 1.º lugar`)); li.append(el('i', 'place p' + (w.pos || i + 1), w.pos || i + 1), txt, el('span', 'val', w.stars + ' ★')); list.append(li); });
         body.append(list);
       }
       if (lost.length) {
@@ -131,8 +134,10 @@
     };
     [null, ...MODES].forEach((m) => {
       const b = el('button'), im = el('img'); im.src = m ? window.Medals?.[m] || art('item/emblem_' + m) : art('item/emblem_saga'); im.alt = ''; b.append(im, el('span', '', m ? UI.MODES[m].short : 'Geral'));
-      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', !m); b.onclick = () => { sound.click(); [...tabs.children].forEach((c) => c.setAttribute('aria-selected', c === b)); show(m); }; tabs.append(b);
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', !m); b.onclick = () => { sound.click(); [...tabs.children].forEach((c) => c.setAttribute('aria-selected', c === b)); show(now = m); }; tabs.append(b);
     });
+    let now = null; const late = () => (body.isConnected ? show(now) : document.removeEventListener('wyrd:top', late));
+    document.addEventListener('wyrd:top', late); window.Service?.sync();
     show(null); p.append(tabs, body);
     const s = button('Enviar convite', { gold: true });
     s.onclick = async () => {

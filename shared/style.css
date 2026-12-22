@@ -51,9 +51,9 @@ body.game { position:fixed; inset:0; display:flex; flex-direction:column; touch-
 	body.game { width:min(100vw,70vh); inset:0 auto 0 calc(50vw - min(100vw,70vh)/2); }
 	.bg:not(.far) { inset:0 auto 0 calc(50vw - 35vh); width:70vh; animation:none; -webkit-mask:linear-gradient(90deg,#0000,#000 9% 91%,#0000); mask:linear-gradient(90deg,#0000,#000 9% 91%,#0000); }
 }
-/* Monitores altos: o painel cresce com o tabuleiro em vez de ficar minúsculo. */
-@media (min-height:1000px) and (min-width:700px) { .bar,.hud,.tip,.tools,.panel { zoom:1.35; } }
-@media (min-height:1500px) and (min-width:1000px) { .bar,.hud,.tip,.tools,.panel { zoom:1.8; } }
+/* Tablets e monitores: os painéis crescem com o ecrã. A escala vem de common.js (--z); --w e --h são o ecrã já nessa escala, porque
+   um vh dentro de algo ampliado também cresce e saía do ecrã. */
+.bar,.hud,.tip,.tools,.panel { --k:var(--z,1); --w:calc(100vw / var(--k)); --h:calc(100vh / var(--k)); zoom:var(--k); }
 
 .sheet { position:fixed; inset:0; z-index:20; display:grid; place-items:center; grid-template-columns:minmax(0,1fr); background:radial-gradient(circle,#0a0d12a0,#04060aee); padding:18px; animation:enter .25s; overflow:hidden auto; }
 .panel { position:relative; width:100%; max-width:372px; padding:50px 30px 34px; border-image:url(../art/ui/panel.webp) 160 fill/68px stretch; text-align:center; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; justify-items:center; animation:rise .4s cubic-bezier(.2,1.4,.5,1); }
@@ -65,7 +65,7 @@ body.game { position:fixed; inset:0; display:flex; flex-direction:column; touch-
 @keyframes star { from { transform:scale(2.6) rotate(-40deg); opacity:0; } }
 .rank { list-style:none; margin:2px 0; padding:0; width:100%; display:grid; gap:5px; }
 .rank li { display:grid; grid-template-columns:28px 1fr auto auto; gap:8px; align-items:center; padding:5px 10px 5px 6px; border-radius:9px; background:#0b0a08a8; font-size:15px; text-align:left; } .rank li b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.rank .me { background:#6a430fc9; box-shadow:inset 0 0 0 1px var(--gold); }
+.rank.top { max-height:min(calc(var(--h)*.38),300px); overflow:auto; } .rank .me { background:#6a430fc9; box-shadow:inset 0 0 0 1px var(--gold); }
 .place { width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font:800 14px Cinzel,serif; background:#4a4f56; color:#fff; } .p1 { background:#e6ae3c; color:#2b1700; } .p2 { background:#c2ccd4; color:#1c2329; } .p3 { background:#b0703a; color:#1f0f02; }
 .st { color:var(--gold); font-size:12px; letter-spacing:-1px; } .val { font-weight:700; font-variant-numeric:tabular-nums; }
 .row { display:flex; gap:8px; margin-top:6px; justify-content:center; align-items:center; } .round.big { width:62px; height:62px; } .round.big img { width:36px; height:36px; }

@@ -1,10 +1,10 @@
 // Avalanche: junta a cena, as peças, os efeitos e o toque. As regras vivem em logic.js, que devolve os acontecimentos a animar.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { loadTextures } from '../shared/altar/textures.js?v=5';
-import { createScene } from '../shared/altar/scene.js?v=5';
-import { createPieces, COLORS } from './pieces.js?v=5';
-import { createEffects } from '../shared/altar/effects.js?v=5';
-import { createHud } from './hud.js?v=5';
+import { loadTextures } from '../shared/altar/textures.js?v=6';
+import { createScene } from '../shared/altar/scene.js?v=6';
+import { createPieces, COLORS } from './pieces.js?v=6';
+import { createEffects } from '../shared/altar/effects.js?v=6';
+import { createHud } from './hud.js?v=6';
 
 const A = AvaLogic, { store, sound, buzz } = Wyrd;
 const ui = UI.mount('avalanche', []), ses = Wyrd.session('avalanche'), log = ses.log;

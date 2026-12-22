@@ -101,12 +101,19 @@
 
   /** Classificação de um nível em linhas. @returns {HTMLElement} */
   function ranking(mode, n) {
-    const box = el('ol', 'rank');
-    scores.table(mode, n).slice(0, 5).forEach((r, i) => {
-      const li = el('li', r.me ? 'me' : '');
-      li.append(el('i', 'place p' + (i + 1), i + 1), el('b', '', r.who), el('span', 'st', '★'.repeat(r.s)), el('span', 'val', scores.text(mode, r.v)));
-      box.append(li);
-    });
+    const box = el('ol', 'rank top');
+    const fill = () => {
+      box.textContent = '';
+      scores.table(mode, n).forEach((r, i) => {
+        if (i >= 10 && !r.me) return; // os dez melhores e, mais abaixo, quem está a jogar
+        const li = el('li', r.me ? 'me' : '');
+        li.append(el('i', 'place p' + (i + 1), i < 10 ? i + 1 : '+'), el('b', '', r.who), el('span', 'st', '★'.repeat(r.s)), el('span', 'val', scores.text(mode, r.v)));
+        box.append(li);
+      });
+    };
+    fill();
+    // A classificação do servidor chega um instante depois da vitória.
+    const late = () => (box.isConnected ? fill() : document.removeEventListener('wyrd:top', late)); document.addEventListener('wyrd:top', late);
     return box;
   }
 
