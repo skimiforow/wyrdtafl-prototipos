@@ -75,7 +75,7 @@
     order.map((i) => MODES[i]).forEach((m) => {
       const b = el('button'), im = el('img'); im.src = window.Medals?.[m] || art('item/emblem_' + m); im.dataset.mode = m; im.alt = '';
       b.append(im, el('b', '', UI.MODES[m].short), el('small', '', 'Nível ' + Wyrd.progress.level(m)));
-      b.onclick = () => { sound.click(); openMode(m); };
+      b.onclick = () => { sound.click(); openMap(m); };
       box.append(b);
     });
   }
@@ -90,34 +90,15 @@
     return p;
   }
 
-  /** Modo escolhido: jogar o próximo nível ou rever um já jogado e quem o fez melhor. */
-  function openMode(m) {
-    const p = sheet(UI.MODES[m].name, art('item/emblem_' + m)), next = Wyrd.progress.level(m), all = store.get('scores', {})[m] || {};
-    p.append(el('p', '', ABOUT[m]));
-    const go = button('Jogar nível ' + next, { gold: true }), detail = el('div', 'detail'); let chosen = next;
-    go.onclick = () => Wyrd.leave(m + '/index.html' + (chosen === next ? '' : '?n=' + chosen));
-    const list = Object.keys(all).map(Number).sort((a, b) => a - b);
-    if (list.length) {
-      const grid = el('div', 'levels');
-      list.forEach((n) => {
-        const t = scores.table(m, n), at = t.findIndex((x) => x.me);
-        const b = el('button', at === 0 && t.length > 1 ? 'top' : at > 0 ? 'lost' : '', n);
-        b.append(el('small', '', at < 0 ? '–' : '★'.repeat(t[at].s))); b.setAttribute('aria-label', 'Nível ' + n);
-        b.onclick = () => { sound.click(); chosen = n; [...grid.children].forEach((c) => c.setAttribute('aria-pressed', c === b)); detail.replaceChildren(el('h3', '', 'Nível ' + n), UI.ranking(m, n)); go.lastChild.textContent = at < 0 ? 'Jogar nível ' + n : 'Repetir nível ' + n; };
-        grid.append(b);
-      });
-      p.append(grid);
-      requestAnimationFrame(() => { grid.scrollTop = grid.scrollHeight; });
-    }
-    p.append(detail, go);
-  }
+  /** Abre o mapa da Saga ou de um modo. @param {string} key 'saga' ou modo. @param {number} at Nível a mostrar primeiro. */
+  const openMap = (key, at) => LevelMap.open(key, sheet, { about: ABOUT[key], at });
 
   /** Totais de cada pessoa, em todos os modos ou só num. @returns {{rows:object[],lost:object[]}} linhas por ordem e níveis que o jogador perdeu */
   function standings(only) {
     const all = store.get('scores', {}), who = {}, lost = [];
     for (const m of only ? [only] : MODES) for (const n in all[m] || {}) {
       const t = scores.table(m, n), at = t.findIndex((x) => x.me);
-      t.forEach((x, i) => { const w = (who[x.who] = who[x.who] || { who: x.who, stars: 0, levels: 0, first: 0, me: x.me }); w.stars += x.s; w.levels++; if (!i && t.length > 1) w.first++; });
+      t.forEach((x, i) => { const w = (who[x.who] = who[x.who] || { who: x.who, stars: 0, levels: 0, first: 0, me: x.me }); w.stars += x.s; w.levels++; if (!i) w.first++; });
       if (at > 0) lost.push({ m, n, best: t[0] });
     }
     // Online, as contas vêm feitas do servidor: dez melhores e, se for o caso, o lugar de quem joga.
@@ -140,7 +121,7 @@
       }
       if (lost.length) {
         const b = el('div', 'beat'); b.append(el('h3', '', 'A reconquistar'));
-        lost.slice(-3).forEach((x) => { const a = el('a'); a.href = `${x.m}/index.html?n=${x.n}`; a.append(el('b', '', `${UI.MODES[x.m].short} ${x.n}`), el('span', '', `${x.best.who} · ${scores.text(x.m, x.best.v)}`)); b.append(a); });
+        lost.slice(-3).forEach((x) => { const a = el('a'); a.href = `${x.m}/index.html?n=${x.n}&mapa=${x.m}&k=${x.n}`; a.append(el('b', '', `${UI.MODES[x.m].short} ${x.n}`), el('span', '', `${x.best.who} · ${scores.text(x.m, x.best.v)}`)); b.append(a); });
         body.append(b);
       }
     };
@@ -199,11 +180,15 @@
   smoke();
 
   $('who').onclick = () => { sound.click(); openOpening(true); };
+  $('map').onclick = () => { sound.click(); openMap('saga'); };
   $('hall').onclick = () => { sound.click(); openHall(); };
   Wyrd.wireSound($('sound')); document.querySelectorAll('.full').forEach(Wyrd.wireFull);
   let entered = false; try { entered = !!sessionStorage.getItem('wyrd.entered'); } catch (e) { /* sem sessão */ }
   // Quem volta de um jogo vai direto ao menu; a abertura é só para quem chega.
   if (entered && player()) { $('opening').hidden = true; openMenu(true); } else openOpening();
+  // Quem acaba uma repetição volta ao mapa, no nível que repetiu.
+  const spot = location.hash.match(/^#mapa=([a-z]+):(\d+)$/);
+  if (spot) { history.replaceState(null, '', location.pathname); if (entered && player() && (spot[1] === 'saga' || MODES.includes(spot[1]))) openMap(spot[1], Number(spot[2])); }
   invite(); addEventListener('hashchange', invite);
-  addEventListener('pageshow', (e) => { if (e.persisted && !$('menu').hidden) { document.querySelector('.sheet')?.remove(); render(); } });
+  addEventListener('pageshow', (e) => { if (e.persisted && !$('menu').hidden) { document.querySelector('.sheet')?.remove(); render(); document.dispatchEvent(new Event('wyrd:top')); } });
 })();

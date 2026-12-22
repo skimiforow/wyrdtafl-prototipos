@@ -68,6 +68,8 @@
     },
     /** Melhor resultado dos outros, para mostrar quem há a bater. */
     rival(mode, n) { return scores.table(mode, n).find((x) => !x.me) || null; },
+    /** Lugar do jogador num nível: 0 sem resultado, 1 a 10, ou 11 para "fora dos dez primeiros" (o servidor só manda dez). */
+    place(mode, n) { const at = scores.table(mode, n).findIndex((x) => x.me); return Math.min(at, 10) + 1; },
     /** Valor por extenso. */
     text(mode, v) { return mode === 'avalanche' ? v.toLocaleString('pt-PT') + ' pts' : mode === 'drakkar' ? v + (v === 1 ? ' jogada' : ' jogadas') : Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); },
     /** Resultados do jogador atual num texto curto, para enviar noutro telemóvel dentro de um endereço. */
@@ -189,6 +191,8 @@
    */
   function session(mode) {
     const q = new URLSearchParams(location.search), saga = q.has('saga'), key = saga ? 'saga' : mode;
+    // Repetição escolhida no mapa (?n=5&mapa=saga&k=7): não mexe no progresso e, no fim, volta ao mapa nesse nível.
+    const map = [...MODES, 'saga'].includes(q.get('mapa')) ? q.get('mapa') : '', spot = Number(q.get('k')) || 0;
     const k = progress.level('saga'), log = openLog(key), at = sagaLevel(k);
     const goto = (j) => leave('../' + sagaLevel(j).mode + '/index.html?saga=1', true);
     if (saga && at.mode !== mode) location.replace('../' + at.mode + '/index.html?saga=1');
@@ -199,13 +203,13 @@
       skip.onclick = () => { log.bump('skip_' + mode); progress.setLevel('saga', k + 1); goto(k + 1); };
     }
     return {
-      saga, log,
+      saga, log, replay: !!map,
       // ?n=12 abre um nível à escolha, para testar.
       first: Number(q.get('n')) || (saga ? at.n : progress.level(mode)),
       // Cada ecrã pede o título ao abrir um nível: é aí que o registo do teste começa a contar.
-      title: (n) => { T?.start(mode, n, saga ? k : 0); return saga ? 'Saga · ' + k : 'Nível ' + n; },
-      won: (n, rec) => { T?.stop('won', rec); if (rec) scores.put(mode, n, rec); log.bump('won'); if (saga) log.bump('won_' + mode); progress.setLevel(key, Math.max(progress.level(key), (saga ? k : n) + 1)); },
-      next: (n, load) => (saga ? goto(k + 1) : load(n + 1)),
+      title: (n) => { T?.start(mode, n, saga ? k : 0); return saga ? 'Saga · ' + k : map === 'saga' && spot ? 'Saga · ' + spot : 'Nível ' + n; },
+      won: (n, rec) => { T?.stop('won', rec); if (rec) scores.put(mode, n, rec); log.bump('won'); if (saga) log.bump('won_' + mode); if (!map) progress.setLevel(key, Math.max(progress.level(key), (saga ? k : n) + 1)); },
+      next: (n, load) => (map ? leave(`../index.html#mapa=${map}:${spot}`) : saga ? goto(k + 1) : load(n + 1)),
     };
   }
 

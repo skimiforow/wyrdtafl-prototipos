@@ -59,7 +59,7 @@ body.home { position:fixed; inset:0; overflow:hidden; background:#0b1118 url(../
 	body.home { background-image:url(../art/bg/wide_altar_aurora.webp); } .in-menu .veil { background-color:#060a1073; }
 	.opening { padding-top:calc(env(safe-area-inset-top) + 2vh); padding-bottom:calc(env(safe-area-inset-bottom) + 3vh); } .logo { width:min(60vw,68vh,900px); }
 	.menu { max-width:980px; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); grid-template-rows:auto auto auto auto; gap:8px 34px; align-content:center; justify-items:center; }
-	.menu header { grid-area:1/1/2/3; grid-template-columns:1fr 210px 1fr; } .saga { grid-area:2/1/5/2; align-self:center; } .menu h3 { grid-area:2/2; } .modes { grid-area:3/2; } .menu #hall { grid-area:4/2; }
+	.menu header { grid-area:1/1/2/3; grid-template-columns:1fr 210px 1fr; } .saga { grid-area:2/1/5/2; align-self:center; } .menu h3 { grid-area:2/2; } .modes { grid-area:3/2; } .menu .foot { grid-area:4/2; }
 	.saga h2 { font-size:58px; } .modes img { width:124px; }
 	.menu .tools { flex-direction:row; padding:0; align-self:auto; }
 }
@@ -70,4 +70,27 @@ body.home { position:fixed; inset:0; overflow:hidden; background:#0b1118 url(../
 @media (min-aspect-ratio:11/10) and (max-height:520px) {
 	/* Painéis mais largos e baixos: a lista encolhe e o resto cabe sem deslizar. */
 	.panel.wide { max-width:600px; padding-top:22px; padding-bottom:22px; gap:6px; } .panel.wide > img { display:none; } .hall { min-height:0; } .heroes { max-height:calc(var(--h)*.3); } .tabs button { min-height:52px; } .tabs img { width:30px; height:30px; } .levels { grid-template-columns:repeat(8,1fr); }
+}
+
+.foot { display:flex; justify-content:center; gap:2px; } .foot .btn { padding:0 4px; }
+/* Mapa de níveis */
+.map { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; background:#0b1118 var(--tall) center/cover; animation:enter .25s; zoom:var(--zg,1); } .map::before { content:''; position:absolute; inset:0; background:linear-gradient(#05080cd9,#05080c8c 24%,#05080c8c 74%,#05080ce6); }
+.map > * { position:relative; } .map header { display:flex; align-items:center; gap:8px; width:100%; max-width:560px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 10px) 10px 4px; } .map header .plate { margin-right:8px; } .map .plate small { padding:0 30px; line-height:1.25; }
+.tally { display:flex; justify-content:center; gap:16px; padding:4px 0 8px; } .tally span { display:flex; align-items:center; gap:7px; font:800 19px/1 Cinzel,serif; font-variant-numeric:lining-nums; color:#ffe9bd; text-shadow:var(--shadow); }
+.trail { flex:1; min-height:0; overflow:hidden auto; overscroll-behavior:contain; -webkit-mask:linear-gradient(#0000,#000 26px,#000 calc(100% - 26px),#0000); mask:linear-gradient(#0000,#000 26px,#000 calc(100% - 26px),#0000); }
+.land { position:relative; width:100%; max-width:900px; margin:0 auto; } .trail { display:grid; align-items:end; } .land > svg { position:absolute; inset:0; width:100%; height:100%; }
+.road { fill:none; stroke:#07090cb8; stroke-width:15; stroke-linecap:round; vector-effect:non-scaling-stroke; } .walked { stroke:#d9a441; stroke-width:5; stroke-dasharray:2 13; }
+.node { position:absolute; width:92px; height:96px; margin:-40px 0 0 -46px; border:0; padding:0; background:none; display:grid; justify-items:center; align-content:start; transition:transform .1s; } .node:active { transform:scale(.93); }
+.node > i { width:70px; height:70px; border-radius:50%; background:url(../art/ui/btn_circle.webp) center/104%; display:grid; place-items:center; font:900 25px/1 Cinzel,Georgia,serif; font-variant-numeric:lining-nums; color:#ffe9bd; text-shadow:0 2px 3px #000; filter:drop-shadow(0 5px 5px #000b); } .node img { width:72px; height:72px; }
+.node small { font-size:14px; line-height:1; margin-top:2px; color:var(--gold); text-shadow:0 1px 3px #000,0 0 3px #000; }
+.node .num { position:absolute; left:4px; top:46px; min-width:27px; height:27px; padding:0 6px; border-radius:14px; background:#0d1319; box-shadow:0 0 0 1.5px #8a6a38; display:grid; place-items:center; font:800 14px/1 Cinzel,serif; font-variant-numeric:lining-nums; color:#ffe9bd; }
+.node .medal { position:absolute; right:4px; top:42px; } .node .crown { position:absolute; top:-22px; width:42px; height:27px; filter:drop-shadow(0 2px 3px #000); }
+.node.gold > i { box-shadow:0 0 0 3px #ffcf4a,0 0 22px 5px #ffb02e99; } .node.silver > i { box-shadow:0 0 0 3px #d5dfe6,0 0 14px 2px #cfe4f266; } .node.copper > i { box-shadow:0 0 0 3px #cf8246,0 0 12px 2px #cf824655; }
+.node.locked { opacity:.5; filter:grayscale(1) brightness(.75); cursor:default; } .node.skipped > i { filter:grayscale(.7) brightness(.8); }
+.node.next > i { animation:here 1s ease-in-out infinite alternate; } @keyframes here { from { box-shadow:0 0 0 3px #fff3c4,0 0 8px 2px #ffb43c; } to { box-shadow:0 0 0 4px #fff3c4,0 0 26px 9px #ffb43c; } }
+.map footer { display:grid; justify-items:center; padding:6px 10px calc(env(safe-area-inset-bottom) + 12px); } .map footer .btn { min-width:250px; } .panel .topten { font-size:17px; color:#ffe2a0; margin-top:2px; }
+@media (min-aspect-ratio:11/10) {
+	.map { background-image:var(--wide); }
+	/* Há pouca altura: título, medalhas e botão partilham as margens e o caminho fica com o resto. */
+	.map { display:grid; grid-template-columns:262px minmax(0,1fr); grid-template-rows:auto auto 1fr auto; } .map header { grid-area:1/1; flex-wrap:wrap; padding-right:0; } .map header .plate { order:2; flex:1 0 100%; margin:0; } .tally { grid-area:2/1; padding:10px 0; } .trail { grid-area:1/2/5/3; } .map footer { grid-area:4/1; padding-right:0; } .map footer .btn { min-width:0; border-width:16px 34px; padding:0 2px; font-size:16px; }
 }

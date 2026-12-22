@@ -56,7 +56,8 @@
     b.className = 'game'; b.dataset.mode = mode;
     const bg = el('div', 'bg'); bg.style.backgroundImage = `url(${art('bg/' + m.bg)})`; bg.style.setProperty('--wide', `url(${new URL(art('bg/wide_' + m.bg), location.href)})`);
     const cv = el('canvas', 'motes'), bar = el('header', 'bar'), back = el('a', 'round');
-    back.href = ROOT + 'index.html'; back.setAttribute('aria-label', 'Voltar'); back.append(Object.assign(el('img'), { src: art('ui/icon_back'), alt: '' }));
+    const from = new URLSearchParams(location.search), map = from.get('mapa');
+    back.href = ROOT + 'index.html' + (/^[a-z]+$/.test(map || '') ? `#mapa=${map}:${Number(from.get('k')) || 0}` : ''); back.setAttribute('aria-label', 'Voltar'); back.append(Object.assign(el('img'), { src: art('ui/icon_back'), alt: '' }));
     const plate = el('div', 'plate'), title = el('h1'), sub = el('small', '', m.name);
     plate.append(title, sub);
     const skip = el('button', 'round', '⇥'); skip.id = 'skip'; skip.hidden = true; skip.setAttribute('aria-label', 'Saltar nível');
@@ -79,7 +80,8 @@
       tip(text, bad) { clearTimeout(timer); tip.classList.toggle('bad', !!bad); say(text); if (bad) timer = setTimeout(() => { tip.classList.remove('bad'); say(base); }, 1900); else base = text; },
       /** Mostra o melhor resultado dos outros neste nível. */
       rival(n) {
-        hud.querySelector('.rival')?.remove();
+        hud.querySelector('.rival')?.remove(); plate.querySelector('.medal')?.remove();
+        const place = scores.place(mode, n); if (place) plate.append(medal(place));
         const r = scores.rival(mode, n);
         if (!r) return;
         const d = el('div', 'rival'); d.append(el('small', '', 'A bater'), el('b', '', r.who), el('span', '', scores.text(mode, r.v)));
@@ -98,6 +100,20 @@
     };
   }
 
+  /** Medalha com o lugar num nível: ouro, prata, bronze ou simples. @param {number} place 1 a 11. @returns {HTMLElement} */
+  function medal(place) { const m = el('span', 'medal ' + (['', 'gold', 'silver', 'copper'][place] || ''), place > 10 ? '+10' : place + '.º'); m.title = place > 10 ? 'Fora do top 10' : place + '.º lugar neste nível'; return m; }
+  /** Faixa que diz em que lugar está quem joga e quem vem à frente. Atualiza-se quando chega a classificação do servidor. */
+  function placeBanner(mode, n) {
+    const box = el('div');
+    const fill = () => {
+      const t = scores.table(mode, n), p = scores.place(mode, n), ahead = p > 1 ? t[Math.min(p, 11) - 2] : null, txt = el('div'); box.className = 'standing ' + (['', 'gold', 'silver', 'copper'][p] || '');
+      txt.append(el('b', '', !p ? 'Ainda não jogaste este nível' : p === 1 ? 'És o 1.º lugar!' : p > 10 ? 'Ainda fora do top 10' : `Estás em ${p}.º lugar`));
+      if (ahead) txt.append(el('small', '', `À tua frente: ${ahead.who}, ${scores.text(mode, ahead.v)}`)); else if (p === 1 && t[1]) txt.append(el('small', '', `Persegue-te: ${t[1].who}, ${scores.text(mode, t[1].v)}`));
+      box.replaceChildren(...(p ? [medal(p)] : []), txt);
+    };
+    fill(); const late = () => (box.isConnected ? fill() : document.removeEventListener('wyrd:top', late)); document.addEventListener('wyrd:top', late); return box;
+  }
+
   /** Classificação de um nível em linhas. @returns {HTMLElement} */
   function ranking(mode, n) {
     const box = el('ol', 'rank top');
@@ -111,6 +127,8 @@
       });
     };
     fill();
+    // A lista abre na linha de quem joga, mesmo que esteja lá para baixo.
+    requestAnimationFrame(() => { const me = box.querySelector('.me'); if (me) box.scrollTop = me.offsetTop - box.offsetTop - box.clientHeight / 2 + me.offsetHeight / 2; });
     // A classificação do servidor chega um instante depois da vitória.
     const late = () => (box.isConnected ? fill() : document.removeEventListener('wyrd:top', late)); document.addEventListener('wyrd:top', late);
     return box;
@@ -132,6 +150,7 @@
     p.append(el('h2', '', o.title));
     if (o.text) p.append(el('p', '', o.text));
     if (o.won && o.record) p.append(el('p', 'record', o.record));
+    if (o.won) p.append(placeBanner(o.mode, o.n));
     if (o.won || scores.table(o.mode, o.n).length) p.append(ranking(o.mode, o.n));
     const go = button(o.button, { gold: true, id: 'next' });
     go.addEventListener('click', () => { s.remove(); o.go(); });
@@ -167,7 +186,7 @@
     ses.won(n, rec);
     const now = scores.table(mode, n).find((x) => x.me), improved = !mine || now.v !== mine.v || now.t !== mine.t;
     sound.win(); Wyrd.buzz(40);
-    setTimeout(() => end({ won: true, title: o.title, text: o.text, stars: rec.s, mode, n, record: recordText(mode, n, improved, before), button: 'Seguinte', go: () => ses.next(n, o.load), again: () => o.load(n) }), o.delay ?? 650);
+    setTimeout(() => end({ won: true, title: o.title, text: o.text, stars: rec.s, mode, n, record: recordText(mode, n, improved, before), button: ses.replay ? 'Voltar ao mapa' : 'Seguinte', go: () => ses.next(n, o.load), again: () => o.load(n) }), o.delay ?? 650);
   }
 
   /** Cronómetro que para com o ecrã escondido: uma chamada a meio não estraga o tempo. Cada dica soma 10 s. */
@@ -199,5 +218,5 @@
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) cx.drawImage(im, S[i], S[j], S[i + 1] - S[i], S[j + 1] - S[j], X[i], Y[j], X[i + 1] - X[i] + 0.5, Y[j + 1] - Y[j] + 0.5);
   }
 
-  window.UI = { timer, timed, images, frame, MODES, art, el, button, mount, ranking, end, victory, motes };
+  window.UI = { medal, placeBanner, timer, timed, images, frame, MODES, art, el, button, mount, ranking, end, victory, motes };
 })();
