@@ -48,14 +48,26 @@ body.home { position:fixed; inset:0; overflow:hidden; background:#0b1118 url(../
 .beat { width:100%; display:grid; gap:5px; } .beat a { display:flex; justify-content:space-between; align-items:center; gap:8px; min-height:44px; padding:4px 12px; border-radius:9px; background:#0b0a08a8; text-decoration:none; color:var(--bone); font-size:15px; text-align:left; } .beat span { color:var(--gold); white-space:nowrap; }
 .toast { position:fixed; z-index:40; left:50%; top:calc(env(safe-area-inset-top) + 14px); transform:translateX(-50%); width:max-content; max-width:88vw; padding:10px 18px; border-radius:12px; background:#2f2009f2; box-shadow:inset 0 0 0 1px var(--gold),0 8px 20px #000; animation:rise .3s; text-align:center; }
 
-/* Ecrã largo: o cenário pintado é vertical; mostra-se numa coluna nítida sobre ele próprio desfocado. */
-@media (min-aspect-ratio:3/4) {
-	body.home { background:#0b1118; } body.home::before { content:''; position:fixed; inset:-8%; background:url(../art/bg/altar_aurora.webp) center/cover; filter:blur(26px) brightness(.5); }
-	#world { left:calc(50vw - 37vh); width:74vh; -webkit-mask:linear-gradient(90deg,#0000,#000 10% 90%,#0000); mask:linear-gradient(90deg,#0000,#000 10% 90%,#0000); }
-}
 .enter { --k:var(--z,1); zoom:var(--k); }
 /* O menu tem de caber inteiro, por isso também pode encolher. */
 .menu { --k:var(--zm,1); --w:calc(100vw / var(--k)); --h:calc(100vh / var(--k)); zoom:var(--k); } .menu .tools { zoom:1; }
 .corner.left { right:auto; left:12px; font:italic 700 27px/1 Georgia,serif; }
-.panel .info { text-align:left; font-size:15px; margin:0 6px; } .panel .info:last-child { margin-bottom:26px; } .panel .info b { color:#ffe2a0; }
+.panel .info { justify-self:stretch; text-align:left; font-size:15px; margin:0 6px; } .panel .info:last-child { margin-bottom:26px; } .panel .info b { color:#ffe2a0; }
 .names span { display:flex; align-items:center; } .names .drop { min-width:44px; min-height:44px; margin-left:-6px; padding:0; border:0; background:none; font:18px/1 system-ui; color:var(--dim); filter:none; }
+/* Ecrã deitado: a Saga à esquerda e os desafios à direita, em vez de tudo numa coluna estreita ao centro. */
+@media (min-aspect-ratio:11/10) {
+	body.home { background-image:url(../art/bg/wide_altar_aurora.webp); } .in-menu .veil { background-color:#060a1073; }
+	.opening { padding-top:calc(env(safe-area-inset-top) + 2vh); padding-bottom:calc(env(safe-area-inset-bottom) + 3vh); } .logo { width:min(60vw,68vh,900px); }
+	.menu { max-width:980px; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); grid-template-rows:auto auto auto auto; gap:8px 34px; align-content:center; justify-items:center; }
+	.menu header { grid-area:1/1/2/3; grid-template-columns:1fr 210px 1fr; } .saga { grid-area:2/1/5/2; align-self:center; } .menu h3 { grid-area:2/2; } .modes { grid-area:3/2; } .menu #hall { grid-area:4/2; }
+	.saga h2 { font-size:58px; } .modes img { width:124px; }
+	.menu .tools { flex-direction:row; padding:0; align-self:auto; }
+}
+/* Telemóvel deitado: há pouca altura, por isso o nome e o botão ficam lado a lado e as moedas continuam à vista. */
+@media (min-aspect-ratio:11/10) and (max-height:520px) {
+	.enter { zoom:.78; max-width:640px; grid-template-columns:minmax(0,1fr) auto; align-items:center; } .enter .names,.enter .swap { grid-column:1/3; } .enter .btn.gold { min-width:210px; }
+}
+@media (min-aspect-ratio:11/10) and (max-height:520px) {
+	/* Painéis mais largos e baixos: a lista encolhe e o resto cabe sem deslizar. */
+	.panel.wide { max-width:600px; padding-top:22px; padding-bottom:22px; gap:6px; } .panel.wide > img { display:none; } .hall { min-height:0; } .heroes { max-height:calc(var(--h)*.3); } .tabs button { min-height:52px; } .tabs img { width:30px; height:30px; } .levels { grid-template-columns:repeat(8,1fr); }
+}

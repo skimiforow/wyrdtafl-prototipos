@@ -1,7 +1,7 @@
 // Avalanche: aspeto das peças. Cada tipo é um InstancedMesh: 60 peças custam cerca de 20 desenhos.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=7';
-import { GOLD, box, runeBody, glyph, medal, iceSlab, enamel, glint } from '../shared/altar/shapes.js?v=7';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=8';
+import { GOLD, box, runeBody, glyph, medal, iceSlab, enamel, glint } from '../shared/altar/shapes.js?v=8';
 
 export const COLORS = ['#d74527', '#f9d743', '#45ca7f', '#206ff0', '#d774cb'];
 // Uma silhueta por cor, para se distinguirem também sem ver a cor.

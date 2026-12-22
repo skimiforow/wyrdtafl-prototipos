@@ -54,8 +54,7 @@
   function mount(mode, tools = []) {
     const m = MODES[mode], b = document.body;
     b.className = 'game'; b.dataset.mode = mode;
-    const bg = el('div', 'bg'); bg.style.backgroundImage = `url(${art('bg/' + m.bg)})`;
-    const far = bg.cloneNode(); far.className = 'bg far';
+    const bg = el('div', 'bg'); bg.style.backgroundImage = `url(${art('bg/' + m.bg)})`; bg.style.setProperty('--wide', `url(${new URL(art('bg/wide_' + m.bg), location.href)})`);
     const cv = el('canvas', 'motes'), bar = el('header', 'bar'), back = el('a', 'round');
     back.href = ROOT + 'index.html'; back.setAttribute('aria-label', 'Voltar'); back.append(Object.assign(el('img'), { src: art('ui/icon_back'), alt: '' }));
     const plate = el('div', 'plate'), title = el('h1'), sub = el('small', '', m.name);
@@ -69,7 +68,7 @@
       const c = el('button', 'tool'), i = el('i'), im = el('img'); c.id = t.id; im.src = art('ui/icon_' + t.icon); im.alt = ''; i.append(im); c.append(i, el('span', '', t.label));
       c.addEventListener('click', () => sound.click()); foot.append(c);
     });
-    b.append(far, bg, cv, bar, hud, tip, stage, foot);
+    b.append(bg, cv, bar, hud, tip, stage, foot);
     if (!calm) motes(cv, m.motes);
     let base = '', timer, tick;
     const say = (text) => { tip.textContent = text; tip.classList.toggle('empty', !text); };

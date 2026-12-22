@@ -231,10 +231,14 @@
   }
 
   // --- Escala ---
-  /** Tamanho dos painéis (--z) e do menu (--zm), desenhados para 430x900. Só mexe em tablets e computadores; um telemóvel fica como está. */
+  /**
+   * Tamanho dos painéis (--z), do que rodeia o altar (--zg) e do menu (--zm). Ao alto o desenho é para 430x900 e um telemóvel fica como está;
+   * deitado há menos altura e mais largura, por isso o menu e os botões têm outra medida de referência.
+   */
   function fit() {
-    const w = innerWidth, h = innerHeight, k = Math.min(w, h) < 560 ? 1 : Math.min(w / 430, h / 900, 2.2), css = document.documentElement.style;
-    css.setProperty('--z', Math.max(1, k).toFixed(3)); css.setProperty('--zm', Math.max(0.75, k).toFixed(3));
+    const w = innerWidth, h = innerHeight, wide = w / h >= 1.1, css = document.documentElement.style, set = (n, v, min, max) => css.setProperty(n, Math.min(max, Math.max(min, v)).toFixed(3));
+    const k = Math.min(w, h) < 560 ? 1 : Math.min(w / 430, h / 900);
+    set('--z', wide && h < 560 ? h / 500 : k, wide ? 0.76 : 1, 2.2); set('--zg', wide ? Math.min(w / 1130, h / 600) : k, wide ? 0.72 : 1, 2.2); set('--zm', wide ? Math.min(w / 1010, h / 590) : k, wide ? 0.55 : 0.75, 2.2);
   }
   fit(); addEventListener('resize', fit);
 
