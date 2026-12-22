@@ -192,6 +192,8 @@
   /** Cronómetro que para com o ecrã escondido: uma chamada a meio não estraga o tempo. Cada dica soma 10 s. */
   function timer() {
     let sum = 0, from = performance.now(), extra = 0, over = false;
+    // O tempo de abrir não é de quem joga: conta-se a partir do primeiro desenho.
+    document.addEventListener('wyrd:drawn', () => { sum = 0; from = performance.now(); }, { once: true });
     const ms = () => sum + (over || document.hidden ? 0 : performance.now() - from);
     document.addEventListener('visibilitychange', () => { if (over) return; if (document.hidden) sum += performance.now() - from; else from = performance.now(); });
     return {

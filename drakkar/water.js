@@ -1,26 +1,13 @@
 // Drakkar no Fiorde: a água. Um plano com ondas que correm, reflexo do céu frio, brilho do sol e espuma à volta do que está fixo.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
 
-/** Ondulação que se repete sem costura: soma de ondas com um número inteiro de voltas. Guarda a inclinação (rg) e a altura (b). */
-function ripples() {
-  const N = 256, T = Math.PI * 2, h = new Float32Array(N * N), at = (x, y) => h[((y + N) % N) * N + ((x + N) % N)]; let q = 11; const rnd = () => ((q = (q * 16807) % 2147483647) / 2147483647);
-  for (let k = 0; k < 22; k++) {
-    const f = 2 + k * 0.42, a = rnd() * T, u = Math.round(Math.cos(a) * f), v = Math.round(Math.sin(a) * f), w = rnd() * T, power = 1.6 / Math.pow(1 + Math.hypot(u, v), 1.35);
-    if (!u && !v) continue;
-    // Cristas mais finas do que as cavas, como na água a sério.
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = Math.sin(((x * u + y * v) / N) * T + w); h[y * N + x] += power * (Math.exp(c - 1) * 1.6 - 0.75); }
-  }
-  const data = new Uint8Array(N * N * 4), byte = (v) => Math.max(0, Math.min(255, v * 127 + 128));
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) data.set([byte((at(x - 1, y) - at(x + 1, y)) * 5), byte((at(x, y - 1) - at(x, y + 1)) * 5), byte(at(x, y) * 0.5), 255], (y * N + x) * 4);
-  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
-}
-
 /**
- * Cria a água de um tabuleiro. @param {THREE.Object3D} board Mesa.
+ * Cria a água de um tabuleiro. @param {THREE.Object3D} board Mesa. @param {THREE.Texture} waves Ondulação (art/coin/waves.webp, feita por tools/bake.js): inclinação em rg, altura em b.
  * @returns {{pour:Function,flow:Function}} `pour(n, solids)` refaz para um nível; `flow(ms, boat)` avança as ondas
  */
-export function createWater(board) {
-  const uniforms = { waves: { value: ripples() }, shore: { value: null }, t: { value: 0 }, n: { value: 5 }, boat: { value: new THREE.Vector3() } };
+export function createWater(board, waves) {
+  waves.wrapS = waves.wrapT = THREE.RepeatWrapping; waves.anisotropy = 4;
+  const uniforms = { waves: { value: waves }, shore: { value: null }, t: { value: 0 }, n: { value: 5 }, boat: { value: new THREE.Vector3() } };
   const material = new THREE.ShaderMaterial({
     uniforms,
     vertexShader: 'varying vec2 vC; uniform float n; void main(){ vC=(vec2(uv.x,1.-uv.y))*n; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',

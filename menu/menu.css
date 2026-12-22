@@ -59,7 +59,7 @@ body.home { position:fixed; inset:0; overflow:hidden; background:#0b1118 url(../
 	body.home { background-image:url(../art/bg/wide_altar_aurora.webp); } .in-menu .veil { background-color:#060a1073; }
 	.opening { padding-top:calc(env(safe-area-inset-top) + 2vh); padding-bottom:calc(env(safe-area-inset-bottom) + 3vh); } .logo { width:min(60vw,68vh,900px); }
 	.menu { max-width:980px; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); grid-template-rows:auto auto auto auto; gap:8px 34px; align-content:center; justify-items:center; }
-	.menu header { grid-area:1/1/2/3; grid-template-columns:1fr 210px 1fr; } .saga { grid-area:2/1/5/2; align-self:center; } .menu h3 { grid-area:2/2; } .modes { grid-area:3/2; } .menu .foot { grid-area:4/2; }
+	.menu header { grid-area:1/1/2/3; grid-template-columns:1fr 210px 1fr; } .saga { grid-area:2/1/4/2; align-self:end; } .menu h3 { grid-area:2/2; } .modes { grid-area:3/2/5/3; } .menu .foot { grid-area:4/1; }
 	.saga h2 { font-size:58px; } .modes img { width:124px; }
 	.menu .tools { flex-direction:row; padding:0; align-self:auto; }
 }

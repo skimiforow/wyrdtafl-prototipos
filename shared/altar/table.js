@@ -1,10 +1,10 @@
 // Altar (comum a todos os modos): mesa 3D pronta a usar por um puzzle. Junta cena, efeitos, peças repetidas,
 // animações e toque; cada modo só diz que peças existem e onde estão em cada frame.
 import * as THREE from '../vendor/three.min.js?v=4';
-import { loadTextures } from './textures.js?v=9';
-import { createScene } from './scene.js?v=9';
-import { createEffects } from './effects.js?v=9';
-import { glint } from './shapes.js?v=9';
+import { loadTextures } from './textures.js?v=10';
+import { createScene } from './scene.js?v=10';
+import { createEffects } from './effects.js?v=10';
+import { glint } from './shapes.js?v=10';
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -51,6 +51,7 @@ export async function createTable(ui, { pitch = 1.12, tiles = true, ambient = 60
     at: (c) => [(c % n) - (n - 1) / 2, Math.floor(c / n) - (n - 1) / 2],
     /** Abre um nível: refaz o altar e cancela o que ainda se mexia do anterior. */
     open(k) {
+      if (!asked) { asked = true; setTimeout(begin); }
       run++; n = k; document.getElementById('sheet')?.remove(); tweens.length = 0; fx.clear(); jolt.t = 1e9; view.build(n, null); view.resize(); dirty = true;
       if (!calm) table.tween(750, (t) => { cam.pitch = pitch - 0.34 * Math.pow(1 - t, 3); }); else cam.pitch = pitch;
     },
@@ -64,8 +65,9 @@ export async function createTable(ui, { pitch = 1.12, tiles = true, ambient = 60
     canvas: cv, stats: () => ({ calls: view.renderer.info.render.calls, triangles: view.renderer.info.render.triangles, ratio: view.ratio }),
   };
 
+  let ready = false, asked = false;
   function frame(now) {
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frame); if (!ready) return;
     if (document.hidden) { last = now; return; }
     const busy = dirty || tweens.length || fx.alive || jolt.t < 260;
     if (!busy && now - last < ambient) return;
@@ -81,6 +83,11 @@ export async function createTable(ui, { pitch = 1.12, tiles = true, ambient = 60
     jolt.t += dt; const p = jolt.t < 260 ? jolt.power * (1 - jolt.t / 260) : 0;
     view.aim(0, cam, [Math.sin(jolt.t / 17) * p, Math.sin(jolt.t / 23) * p * 0.6, Math.cos(jolt.t / 19) * p]);
     fx.update(dt, view.camera); view.render();
+  }
+  /** Prepara os programas gráficos sem prender o ecrã, já com todas as peças do modo registadas; a entrada começa quando há o que ver. */
+  async function begin() {
+    const from = performance.now(); await view.prepare(); const late = performance.now() - from; tweens.forEach((t) => { t.t0 += late; });
+    ready = true; last = performance.now(); dirty = true; document.dispatchEvent(new Event('wyrd:drawn'));
   }
   new ResizeObserver(() => { view.resize(); dirty = true; }).observe(ui.stage);
   requestAnimationFrame(frame);

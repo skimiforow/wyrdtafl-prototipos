@@ -1,10 +1,10 @@
 // Avalanche: junta a cena, as peças, os efeitos e o toque. As regras vivem em logic.js, que devolve os acontecimentos a animar.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { loadTextures } from '../shared/altar/textures.js?v=9';
-import { createScene } from '../shared/altar/scene.js?v=9';
-import { createPieces, COLORS } from './pieces.js?v=9';
-import { createEffects } from '../shared/altar/effects.js?v=9';
-import { createHud } from './hud.js?v=9';
+import { loadTextures } from '../shared/altar/textures.js?v=10';
+import { createScene } from '../shared/altar/scene.js?v=10';
+import { createPieces, COLORS } from './pieces.js?v=10';
+import { createEffects } from '../shared/altar/effects.js?v=10';
+import { createHud } from './hud.js?v=10';
 
 const A = AvaLogic, { store, sound, buzz } = Wyrd;
 const ui = UI.mount('avalanche', []), ses = Wyrd.session('avalanche'), log = ses.log;
@@ -27,7 +27,7 @@ start().catch((e) => {
 
 async function start() {
   const tex = await loadTextures(), view = createScene(cv, ui.stage, tex), pieces = createPieces(view.board, tex, view.metal), fx = createEffects(view.board, tex);
-  const hud = createHud(ui, goalIcons());
+  const hud = createHud(ui, (x) => UI.art('goal/' + x.k + (x.c ?? '')));
 
   // --- Estado -----------------------------------------------------------------------------
   let n, lv, g, busy = true, sel = -1, yaw = 0, look = 0, dirty = true, idleAt = 0, hintPair = null, run = 0, startedAt = 0, points = 0;
@@ -39,23 +39,6 @@ async function start() {
   const local = (i) => { const [x, y] = cr(i); return [x - mid(), y - mid()]; };
   const onPage = (x, y, h) => { const p = view.project(x, y, h), r = cv.getBoundingClientRect(); return [p[0] + r.left, p[1] + r.top]; };
   const touch = () => { idleAt = performance.now(); hintPair = null; dirty = true; };
-
-  /** Desenha uma vez cada peça dos objetivos, para o painel mostrar exatamente o que está no altar. */
-  function goalIcons() {
-    const spot = new THREE.Group(), set = createPieces(spot, tex, view.metal), eye = new THREE.OrthographicCamera(-0.56, 0.56, 0.56, -0.56, 0.1, 20), made = {};
-    eye.position.set(0, 8, 3.2); eye.lookAt(0, 0.16, 0);
-    view.renderer.setPixelRatio(1); view.renderer.setSize(112, 112, false);
-    view.scene.add(spot); view.board.visible = false;
-    const draw = (key, p) => {
-      set.begin(); if (p) set.draw({ p, x: 0, y: 0, s: 1, still: true }, 1, 0, 0); else set.ice(0, 0, 1); set.end();
-      view.renderer.render(view.scene, eye);
-      const c = document.createElement('canvas'); c.width = c.height = 112; c.getContext('2d').drawImage(cv, 0, 0); made[key] = c.toDataURL();
-    };
-    COLORS.forEach((_, c) => draw('color' + c, { k: 'rune', c })); draw('stone', { k: 'stone', hp: 2 }); draw('relic', { k: 'relic' }); draw('ice', null);
-    view.scene.remove(spot); spot.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose(); if (o.material !== view.metal) o.material.dispose(); } });
-    view.board.visible = true;
-    return (x) => made[x.k + (x.c ?? '')];
-  }
 
   /** Abre um nível e deita fora tudo o que era do anterior. */
   function load(k) {
@@ -423,8 +406,10 @@ async function start() {
   // A zona do altar também muda quando a ajuda ocupa mais uma linha, e não só com a janela.
   new ResizeObserver(() => { view.resize(); dirty = true; }).observe(ui.stage);
   addEventListener('resize', () => { view.resize(); dirty = true; });
-  load(ses.first); warmUp();
-  requestAnimationFrame(frame);
+  load(ses.first);
+  // Os programas gráficos preparam-se em segundo plano, com o cenário à vista; a entrada das peças começa quando estiverem prontos.
+  const from = performance.now();
+  view.prepare().then(() => { warmUp(); const late = performance.now() - from; tweens.forEach((t) => { t.t0 += late; }); last = performance.now(); requestAnimationFrame(frame); document.dispatchEvent(new Event('wyrd:drawn')); });
   window.__test = {
     get g() { return g; }, get busy() { return busy; }, get n() { return n; }, get cam() { return cam; }, spin, point: (c) => onPage(...cr(c)),
     get stats() { const i = view.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures, ratio: view.ratio, points }; },

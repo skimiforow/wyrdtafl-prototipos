@@ -1,6 +1,6 @@
 // Altar (comum a todos os modos): cena 3D, câmara, luzes e o altar (mesa, moldura, portão).
 import * as THREE from '../vendor/three.min.js?v=4';
-import { loft, roundPoly, merge, tint } from './geometry.js?v=9';
+import { loft, roundPoly, merge, tint } from './geometry.js?v=10';
 
 const BEAM = 0.34, GAP = 0.03, TOP = 0.24, DEPTH = 1.7;
 
@@ -46,7 +46,9 @@ function frameGeometry(half, profile, repeat) {
  */
 export function createScene(canvas, host, tex, { tiles: paved = true } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-  renderer.setClearColor(0, 0); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
+  renderer.setClearColor(0, 0);
+  renderer.debug.checkShaderErrors = false; // a verificação obriga a esperar pela placa gráfica: num tablet lento custava segundos
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 90), board = new THREE.Group();
   let env = environment(renderer);
   scene.environment = env.texture; scene.environmentIntensity = 0.55; scene.add(board);
@@ -111,9 +113,12 @@ export function createScene(canvas, host, tex, { tiles: paved = true } = {}) {
     return door;
   }
 
+  let sized = '';
   function resize() {
     const r = canvas.getBoundingClientRect(), s = host.getBoundingClientRect();
     W = Math.max(1, r.width); H = Math.max(1, r.height); extraTop = s.top - r.top; stageH = Math.max(1, s.height);
+    // Mudar o tamanho refaz as memórias de imagem todas: só quando mudou mesmo.
+    const now = [W, H, ratio].join(); if (now === sized) return; sized = now;
     renderer.setPixelRatio(ratio); renderer.setSize(W, H, false);
   }
   /** Menos píxeis quando o aparelho não acompanha. @returns {boolean} false se já está no mínimo */
@@ -169,5 +174,7 @@ export function createScene(canvas, host, tex, { tiles: paved = true } = {}) {
     spill.color.setRGB(glow, 0.52 * glow, 0.12 * glow);
     curtain.color.setRGB(0.75 * glow, 0.4 * glow, 0.1 * glow);
   }
-  return { renderer, scene, camera, board, metal, build, resize, lowerQuality, aim, project, unproject, glowGate, get ratio() { return ratio; }, render: () => renderer.render(scene, camera) };
+  return { renderer, scene, camera, board, metal, build, resize, lowerQuality, aim, project, unproject, glowGate, get ratio() { return ratio; }, render: () => renderer.render(scene, camera),
+    /** Prepara os programas gráficos em segundo plano, com o cenário já à vista. Resolve sempre, mesmo que o aparelho não saiba fazê-lo. */
+    prepare: () => renderer.compileAsync(scene, camera).catch(() => {}) };
 }

@@ -59,7 +59,7 @@
       let here = null;
       list.forEach((x, i) => {
         const b = el('button', 'node ' + x.state + (x.place && x.place < 4 ? ' ' + METAL[x.place] : '')), [px, py] = at(i); b.style.left = px + '%'; b.style.top = py + 'px';
-        const disc = el('i'); if (saga) disc.append(Object.assign(el('img'), { src: window.Medals?.[x.mode] || art('item/emblem_' + x.mode), alt: '' })); else disc.textContent = x.k; b.append(disc);
+        const disc = el('i'); if (saga) disc.append(Object.assign(el('img'), { src: art('item/medal_' + x.mode), alt: '' })); else disc.textContent = x.k; b.append(disc);
         if (saga) b.append(el('span', 'num', x.k));
         if (x.place === 1) { const c = el('span', 'crown'); c.innerHTML = CROWN; b.append(c); }
         if (x.place) b.append(el('span', 'medal', x.place > 10 ? '+10' : x.place + '.º'));

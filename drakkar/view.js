@@ -1,10 +1,10 @@
 // Drakkar no Fiorde: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=9';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=9';
-import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=9';
-import { createWater } from './water.js?v=9';
-import { canvas } from '../shared/altar/textures.js?v=9';
+import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=10';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=10';
+import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=10';
+import { createWater } from './water.js?v=10';
+import { canvas } from '../shared/altar/textures.js?v=10';
 
 const D = DrakkarLogic, { sound, buzz } = Wyrd, ui = UI.mount('drakkar', [{ id: 'undo', label: 'Desfazer', icon: 'undo' }, { id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('drakkar'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), label = UI.el('div', 'clock'); ui.hud.append(label);
@@ -50,10 +50,11 @@ function portShape() {
 }
 
 async function start() {
+  const pictures = Promise.all(['item/rock_big', 'coin/waves'].map((p) => new THREE.TextureLoader().loadAsync(`../art/${p}.webp`))); // a par das outras, e não depois
   const table = await createTable(ui, { pitch: 1.0, tiles: false, ambient: 45 }), { fx, put, at, tween, tex } = table;
   commonBatches(table);
   // A rocha é a pintura original, de pé e virada para a câmara, que aqui não roda: mais detalhe do que uma malha leve daria.
-  const cliff = await new THREE.TextureLoader().loadAsync('../art/item/rock_big.webp'); cliff.colorSpace = THREE.SRGBColorSpace; cliff.anisotropy = 8;
+  const [cliff, waves] = await pictures; cliff.colorSpace = THREE.SRGBColorSpace; cliff.anisotropy = 8;
   table.batch('rock', new THREE.PlaneGeometry(1.12, 1.12).translate(0, 0.5, 0).rotateX(-0.72).translate(0, 0.02, 0.36), new THREE.MeshBasicMaterial({ map: cliff, transparent: true, alphaTest: 0.35, toneMapped: false, side: THREE.DoubleSide }), 2);
   table.batch('port', portShape(), table.metal);
   table.batch('bars', merge([-0.2, -0.07, 0.07, 0.2].map((x) => tint(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 8).translate(x, 0.42, -0.18), [.35, .37, .42])).concat([0.3, 0.55].map((y) => tint(new THREE.BoxGeometry(0.56, 0.04, 0.04).translate(0, y, -0.18), [.45, .47, .52])))), table.metal);
@@ -69,7 +70,7 @@ async function start() {
   table.batch('lip', tint(new THREE.TorusGeometry(0.45, 0.035, 8, 40).scale(1, 1, 0.7).rotateX(Math.PI / 2).translate(0, 0.02, 0), [.75, .92, 1]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2 }));
   table.batch('foam', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), 3);
   const boat = longship(); table.board.add(boat);
-  const water = createWater(table.board), CALM = calm ? 0 : 1;
+  const water = createWater(table.board, waves), CALM = calm ? 0 : 1;
   let n, lv, s, history, moves, busy = false, won, ship = { x: 0, z: 0, dir: 0, size: 1, tilt: 0 }, trail = [], tone = new THREE.Color();
 
   /** Abre um nível. @param {number} k Número do nível (depois do último, a lista repete-se). */

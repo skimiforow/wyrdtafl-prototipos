@@ -69,11 +69,12 @@
     $('who').children[0].textContent = player(); $('who').children[1].textContent = total(player()) + ' ★';
     const k = Wyrd.progress.level('saga'), at = Wyrd.sagaLevel(k), r = scores.rival(at.mode, at.n);
     $('saga').href = at.mode + '/index.html?saga=1';
-    $('sagaGo').textContent = k === 1 ? 'Começar' : 'Nível ' + k;
-    $('sagaNext').textContent = r ? `A bater: ${r.who}, ${scores.text(at.mode, r.v)}` : 'A seguir: ' + UI.MODES[at.mode].name;
+    // "Continuar" assim que tenha aberto a Saga uma vez, mesmo sem ter ganho o primeiro nível.
+    const played = k > 1 || !!store.get('seen', {})[player() + '|saga']; $('sagaGo').textContent = played ? 'Continuar' : 'Começar';
+    $('sagaNext').textContent = r ? `Nível ${k} · a bater: ${r.who}, ${scores.text(at.mode, r.v)}` : `Nível ${k} · ${UI.MODES[at.mode].name}`;
     const box = $('modes'); box.textContent = '';
     order.map((i) => MODES[i]).forEach((m) => {
-      const b = el('button'), im = el('img'); im.src = window.Medals?.[m] || art('item/emblem_' + m); im.dataset.mode = m; im.alt = '';
+      const b = el('button'), im = el('img'); im.src = art('item/medal_' + m); im.dataset.mode = m; im.alt = '';
       b.append(im, el('b', '', UI.MODES[m].short), el('small', '', 'Nível ' + Wyrd.progress.level(m)));
       b.onclick = () => { sound.click(); openMap(m); };
       box.append(b);
@@ -126,7 +127,7 @@
       }
     };
     [null, ...MODES].forEach((m) => {
-      const b = el('button'), im = el('img'); im.src = m ? window.Medals?.[m] || art('item/emblem_' + m) : art('item/emblem_saga'); im.alt = ''; b.append(im, el('span', '', m ? UI.MODES[m].short : 'Geral'));
+      const b = el('button'), im = el('img'); im.src = m ? art('item/medal_' + m) : art('item/emblem_saga'); im.alt = ''; b.append(im, el('span', '', m ? UI.MODES[m].short : 'Geral'));
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', !m); b.onclick = () => { sound.click(); [...tabs.children].forEach((c) => c.setAttribute('aria-selected', c === b)); show(now = m); }; tabs.append(b);
     });
     let now = null; const late = () => (body.isConnected ? show(now) : document.removeEventListener('wyrd:top', late));
