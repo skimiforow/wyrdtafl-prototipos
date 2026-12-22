@@ -1,0 +1,153 @@
+// Abertura e menu: nome do jogador, Saga em destaque, escolha de um modo e Salão dos heróis.
+(function () {
+  const { store, player, scores, sound, MODES } = Wyrd, { el, art, button } = UI, $ = (id) => document.getElementById(id);
+  const ABOUT = {
+    fio: 'Traça um só fio que passe por todas as casas.', avalanche: 'Junta runas e roda o altar para as fazer cair.',
+    brasas: 'Fogo e gelo em equilíbrio, sem três iguais seguidos.', jarls: 'Um chefe por linha, por coluna e por clã.', drakkar: 'Desliza o barco pelo gelo até ao porto.',
+  };
+  const stars = (k) => '★'.repeat(k) + '☆'.repeat(3 - k);
+  // O cenário 3D é um módulo à parte e pode falhar: fala-se com ele por este nome, se existir.
+  const world = (name) => { document.body.classList.toggle('in-menu', name === 'menu'); dispatchEvent(new CustomEvent('world', { detail: name })); };
+
+  // A ordem dos modos é sorteada uma vez por telemóvel, para o primeiro não ganhar só por ser o primeiro.
+  let order = store.get('order', null);
+  if (!order || order.length !== MODES.length) { order = MODES.map((_, i) => i).sort(() => Math.random() - 0.5); store.set('order', order); }
+
+  // --- Abertura ---
+  /** Com um só perfil, abre com ele; com vários (ou ao trocar), mostra a escolha e um toque no nome entra logo. */
+  function profiles(choosing) {
+    const all = store.get('names', []);
+    if (all.length === 1 && !player()) store.set('player', all[0]);
+    const known = all.length === 1 && !choosing, box = $('names');
+    $('profile').hidden = $('swap').hidden = !known; $('name').hidden = known; box.hidden = known;
+    // Havendo perfis para tocar, o botão só aparece quando se escreve um nome novo.
+    $('play').hidden = !known && all.length > 0; $('play').firstChild.textContent = known || !all.length ? 'Entrar' : 'Criar perfil';
+    $('profile').children[0].textContent = player(); $('profile').children[1].textContent = `Saga ${Wyrd.progress.level('saga')} · ${total(player())} ★`;
+    box.textContent = '';
+    all.forEach((n) => { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', n === player()); b.onclick = () => { sound.click(); store.set('player', n); enter(); }; box.append(b); });
+    $('name').placeholder = all.length ? 'Novo perfil' : 'O teu nome';
+  }
+  $('name').oninput = () => { if (store.get('names', []).length) $('play').hidden = !$('name').value.trim(); };
+  function enter() { $('name').blur(); $('name').value = ''; sound.play('horn', 0.45); openMenu(); }
+  $('swap').onclick = () => { sound.click(); profiles(true); };
+  $('enter').onsubmit = (e) => {
+    e.preventDefault();
+    const n = $('name').value.trim().replace(/\|/g, '');
+    if (n) {
+      // "ana" e "Ana" são a mesma pessoa: reutiliza o perfil em vez de começar outro do zero.
+      const all = store.get('names', []), same = all.find((x) => x.toLocaleLowerCase('pt') === n.toLocaleLowerCase('pt'));
+      if (!same) store.set('names', all.concat(n));
+      store.set('player', same || n);
+    }
+    if (!n && $('profile').hidden) { $('name').focus(); $('name').placeholder = 'Escreve o teu nome'; return; }
+    enter();
+  };
+  function openOpening(choosing) { profiles(choosing); $('menu').hidden = true; $('opening').hidden = false; requestAnimationFrame(() => $('opening').classList.remove('gone')); world('opening'); }
+
+  // --- Menu ---
+  function openMenu(fast) {
+    try { sessionStorage.setItem('wyrd.entered', '1'); } catch (e) { /* sem sessão: volta a mostrar a abertura */ }
+    $('opening').classList.add('gone'); world('menu'); render();
+    setTimeout(() => { $('menu').hidden = false; $('opening').hidden = true; }, fast ? 0 : 420);
+  }
+  /** Percorre os resultados de um jogador. @returns {number} total de estrelas */
+  const total = (who) => { const all = store.get('scores', {}); let s = 0; for (const m in all) for (const n in all[m]) s += all[m][n][who]?.s || 0; return s; };
+  function render() {
+    $('who').children[0].textContent = player(); $('who').children[1].textContent = total(player()) + ' ★';
+    const k = Wyrd.progress.level('saga'), at = Wyrd.sagaLevel(k), r = scores.rival(at.mode, at.n);
+    $('saga').href = at.mode + '/index.html?saga=1';
+    $('sagaGo').textContent = k === 1 ? 'Começar' : 'Nível ' + k;
+    $('sagaNext').textContent = r ? `A bater: ${r.who}, ${scores.text(at.mode, r.v)}` : 'A seguir: ' + UI.MODES[at.mode].name;
+    const box = $('modes'); box.textContent = '';
+    order.map((i) => MODES[i]).forEach((m) => {
+      const b = el('button'), im = el('img'); im.src = art('item/emblem_' + m); im.alt = '';
+      b.append(im, el('b', '', UI.MODES[m].short), el('small', '', 'Nível ' + Wyrd.progress.level(m)));
+      b.onclick = () => { sound.click(); openMode(m); };
+      box.append(b);
+    });
+  }
+
+  /** Janela por cima do menu. @returns {HTMLElement} painel onde juntar o conteúdo */
+  function sheet(title, image) {
+    const s = el('div', 'sheet'), p = el('div', 'panel wide'), x = el('button', 'round close', '✕');
+    x.setAttribute('aria-label', 'Fechar'); x.onclick = () => { sound.click(); s.remove(); };
+    s.onclick = (e) => { if (e.target === s) s.remove(); };
+    if (image) { const im = el('img'); im.src = image; im.alt = ''; p.append(im); }
+    p.append(x, el('h2', '', title)); s.append(p); document.body.append(s);
+    return p;
+  }
+
+  /** Modo escolhido: jogar o próximo nível ou rever um já jogado e quem o fez melhor. */
+  function openMode(m) {
+    const p = sheet(UI.MODES[m].name, art('item/emblem_' + m)), next = Wyrd.progress.level(m), all = store.get('scores', {})[m] || {};
+    p.append(el('p', '', ABOUT[m]));
+    const go = button('Jogar nível ' + next, { gold: true }), detail = el('div', 'detail'); let chosen = next;
+    go.onclick = () => Wyrd.leave(m + '/index.html' + (chosen === next ? '' : '?n=' + chosen));
+    const list = Object.keys(all).map(Number).sort((a, b) => a - b);
+    if (list.length) {
+      const grid = el('div', 'levels');
+      list.forEach((n) => {
+        const t = scores.table(m, n), at = t.findIndex((x) => x.me);
+        const b = el('button', at === 0 && t.length > 1 ? 'top' : at > 0 ? 'lost' : '', n);
+        b.append(el('small', '', at < 0 ? '–' : '★'.repeat(t[at].s))); b.setAttribute('aria-label', 'Nível ' + n);
+        b.onclick = () => { sound.click(); chosen = n; [...grid.children].forEach((c) => c.setAttribute('aria-pressed', c === b)); detail.replaceChildren(el('h3', '', 'Nível ' + n), UI.ranking(m, n)); go.lastChild.textContent = at < 0 ? 'Jogar nível ' + n : 'Repetir nível ' + n; };
+        grid.append(b);
+      });
+      p.append(grid);
+      requestAnimationFrame(() => { grid.scrollTop = grid.scrollHeight; });
+    }
+    p.append(detail, go);
+  }
+
+  /** Salão: totais de cada pessoa, níveis a reconquistar e partilha entre telemóveis. */
+  function openHall() {
+    const p = sheet('Salão dos heróis', art('item/emblem_saga')), all = store.get('scores', {}), who = {}, lost = [];
+    for (const m of MODES) for (const n in all[m] || {}) {
+      const t = scores.table(m, n), at = t.findIndex((x) => x.me);
+      t.forEach((x, i) => { const w = (who[x.who] = who[x.who] || { stars: 0, levels: 0, first: 0, me: x.me }); w.stars += x.s; w.levels++; if (!i && t.length > 1) w.first++; });
+      if (at > 0) lost.push({ m, n, best: t[0] });
+    }
+    const rows = Object.entries(who).sort((a, b) => b[1].stars - a[1].stars || b[1].first - a[1].first);
+    if (!rows.length) p.append(el('p', '', 'Ainda ninguém terminou um nível. O primeiro lugar está livre.'));
+    else {
+      const t = el('table', 'heroes'), h = t.insertRow(); ['', 'Estrelas', 'Níveis', '1.º lugar'].forEach((x) => h.append(el('th', '', x)));
+      rows.forEach(([name, w]) => { const tr = t.insertRow(); if (w.me) tr.className = 'me'; [name, w.stars, w.levels, w.first].forEach((x) => tr.append(el('td', '', x))); });
+      p.append(t);
+    }
+    if (lost.length) {
+      const b = el('div', 'beat'); b.append(el('h3', '', 'A reconquistar'));
+      lost.slice(-4).forEach((x) => { const a = el('a'); a.href = `${x.m}/index.html?n=${x.n}`; a.append(el('b', '', `${UI.MODES[x.m].short} ${x.n}`), el('span', '', `${x.best.who} · ${scores.text(x.m, x.best.v)}`)); b.append(a); });
+      p.append(b);
+    }
+    if (who[player()]) {
+      p.append(el('p', '', 'Para comparar com outro telemóvel, envia o teu convite. Quem o abrir vê os teus resultados.'));
+      const s = button('Enviar convite', { gold: true });
+      s.onclick = async () => {
+        const url = location.href.split('#')[0] + '#r=' + scores.pack();
+        try { if (navigator.share) await navigator.share({ title: 'Wyrdtafl', text: player() + ' desafia-te no Wyrdtafl!', url }); else { await navigator.clipboard.writeText(url); toast('Convite copiado. Cola-o numa mensagem.'); } }
+        catch (e) { if (e.name !== 'AbortError') prompt('Copia este convite:', url); }
+      };
+      p.append(s);
+    }
+    const data = el('a', '', 'Dados do teste'); data.href = 'results.html'; p.append(data);
+  }
+  function toast(text) { document.querySelector('.toast')?.remove(); const t = el('div', 'toast', text); t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 4500); }
+  /** Convite recebido: junta os resultados e limpa o endereço, para não os voltar a juntar. */
+  function invite() {
+    const m = location.hash.match(/^#r=([\w-]+)$/);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname);
+    const got = scores.unpack(m[1]);
+    toast(!got ? 'Este convite não se consegue ler.' : got.count ? `${got.who} desafia-te: ${got.count} ${got.count === 1 ? 'nível' : 'níveis'} para bater.` : `${got.who} ainda não tem resultados.`);
+    if (!$('menu').hidden) render();
+  }
+
+  $('who').onclick = () => { sound.click(); openOpening(true); };
+  $('hall').onclick = () => { sound.click(); openHall(); };
+  Wyrd.wireSound($('sound'));
+  let entered = false; try { entered = !!sessionStorage.getItem('wyrd.entered'); } catch (e) { /* sem sessão */ }
+  // Quem volta de um jogo vai direto ao menu; a abertura é só para quem chega.
+  if (entered && player()) { $('opening').hidden = true; openMenu(true); } else openOpening();
+  invite(); addEventListener('hashchange', invite);
+  addEventListener('pageshow', (e) => { if (e.persisted && !$('menu').hidden) { document.querySelector('.sheet')?.remove(); render(); } });
+})();

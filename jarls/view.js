@@ -1,24 +1,25 @@
 // Jarls: ecrã e toque. As regras vivem em logic.js.
 (function () {
-  const J = JarlsLogic, { sound, buzz } = Wyrd, ses = Wyrd.session('jarls'), log = ses.log;
-  const $ = (id) => document.getElementById(id), gridEl = $('grid');
-  const COLORS = ['#e07a5f', '#7fb3d5', '#f2cc6b', '#8cbf8a', '#c39bd3', '#e8e2d0', '#9a8c7a', '#5fb8b0', '#eaa0b4'];
+  const J = JarlsLogic, { sound, buzz } = Wyrd, ui = UI.mount('jarls', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]), ses = Wyrd.session('jarls'), log = ses.log, clock = UI.timer();
+  const $ = (id) => document.getElementById(id), board = UI.el('div', 'board'), gridEl = UI.el('div');
+  board.append(gridEl); ui.stage.append(board);
+  const COLORS = ['#ee8468', '#6fb2e4', '#f3cf63', '#86c97f', '#c08fdc', '#f3ecda', '#b08d6c', '#5fcfc2', '#f5a9c0'];
   const TIPS = {
     1: 'Um jarl em cada linha, cada coluna e cada cor. Toca uma vez para riscar a casa, outra para pôr o jarl.',
     2: 'Dois jarls nunca se tocam, nem na diagonal.', 3: 'Começa pela cor com menos casas.', 4: 'Arrasta para riscar várias casas.',
   };
-  const JARL = '<svg viewBox="0 0 40 40"><path d="M8 21a12 13 0 0 1 24 0v3H8z" fill="#46535c" stroke="#0b131a" stroke-width="2"/><path d="M18 8h4v20l-2 4-2-4z" fill="#ffcf5a" stroke="#0b131a" stroke-width="1.5"/><path d="M8 24h24v4H8z" fill="#ffcf5a" stroke="#0b131a" stroke-width="1.5"/><path d="M10 28v6l7 4v-7zM30 28v6l-7 4v-7z" fill="#46535c" stroke="#0b131a" stroke-width="1.5"/></svg>';
-  let n, lv, state, cells, started, won, paint = null; // state: 0 vazia, 1 riscada, 2 jarl
+  const JARL = `<img src="${UI.art('item/jarl')}" alt="Jarl">`;
+  let n, lv, state, cells, won, paint = null; // state: 0 vazia, 1 riscada, 2 jarl
 
   /** Abre um nível. @param {number} k Número do nível (depois do último, a lista repete-se). */
   function load(k) {
-    n = k; lv = JARLS_LEVELS[(k - 1) % JARLS_LEVELS.length]; won = false; started = 0; paint = null;
+    n = k; lv = JARLS_LEVELS[(k - 1) % JARLS_LEVELS.length]; won = false; paint = null;
     state = new Array(lv.n * lv.n).fill(0);
-    $('title').textContent = ses.title(k); $('sheet').hidden = true; $('tip').textContent = TIPS[k] || '';
+    ui.title(ses.title(k)); ui.tip(TIPS[k] || ''); ui.rival(k); clock.restart(); ui.clock(clock.seconds); gridEl.className = '';
     gridEl.textContent = ''; gridEl.style.gridTemplate = `repeat(${lv.n},minmax(0,1fr)) / repeat(${lv.n},minmax(0,1fr))`; gridEl.style.setProperty('--n', lv.n);
     cells = state.map((_, c) => {
       const d = document.createElement('div'), x = c % lv.n, y = Math.floor(c / lv.n), k2 = lv.clans[c];
-      d.dataset.c = c; d.style.background = COLORS[k2];
+      d.dataset.c = c; d.style.setProperty('--k', c); d.style.backgroundColor = COLORS[k2];
       // Fronteira grossa entre clãs: a divisão lê-se mesmo sem distinguir as cores.
       if (x < lv.n - 1 && lv.clans[c + 1] !== k2) d.style.borderRightWidth = '3px';
       if (y < lv.n - 1 && lv.clans[c + lv.n] !== k2) d.style.borderBottomWidth = '3px';
@@ -38,17 +39,15 @@
     return placed;
   }
   function set(c, v, hint) {
-    if (!started) started = Date.now();
     state[c] = v;
     const placed = draw(hint ? c : -1);
-    if (v === 2 && J.conflicts(lv, placed).size) sound.no(); else sound.step(v === 2 ? 4 + placed.length : 2);
+    if (v === 2 && J.conflicts(lv, placed).size) sound.no(); else if (v === 2) { sound.play('stone', 0.5); sound.step(4 + placed.length); } else sound.play('pick', 0.35);
     buzz(v === 2 ? 14 : 5);
     if (J.isWon(lv, placed)) finish();
   }
   function finish() {
-    won = true; paint = null; sound.win(); buzz(40); ses.won(n);
-    $('time').textContent = Wyrd.duration(Date.now() - started);
-    setTimeout(() => { $('sheet').hidden = false; }, 700);
+    won = true; paint = null; clock.stop(); gridEl.classList.add('won');
+    UI.victory(ses, 'jarls', n, UI.timed(clock), { title: 'Os clãs têm chefe', text: '', load, delay: 1100 });
   }
   const cellOf = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.cell'); return el ? +el.dataset.c : -1; };
   gridEl.addEventListener('pointerdown', (e) => {
@@ -64,7 +63,7 @@
   $('clear').onclick = () => { if (!won) { state.fill(0); draw(); } };
   $('hint').onclick = () => {
     if (won) return;
-    log.bump('hints');
+    log.bump('hints'); clock.hint(); ui.hitClock();
     const wrong = jarls().find((c) => !lv.solution.includes(c));
     if (wrong != null) return set(wrong, 1, true);
     // Avança a dedução até ao próximo jarl certo: dizer só "aqui não" ajudava pouco.
@@ -73,8 +72,6 @@
     while (s && !s.jarl) { open.delete(s.c); s = J.deduce(lv, open, placed); }
     set(s ? s.c : lv.solution.find((c) => state[c] !== 2), 2, true);
   };
-  $('next').onclick = () => ses.next(n, load);
-  Wyrd.wireSound($('sound'));
   load(ses.first);
   window.__test = { get level() { return lv; }, point: (c) => { const r = cells[c].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; } };
 })();

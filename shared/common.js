@@ -39,28 +39,102 @@
     setLevel: (game, n) => store.set('level.' + (player() || '?') + '.' + game, n),
   };
 
+  /**
+   * Resultados por nível e por jogador. Guarda-se só o melhor de cada um.
+   * Registo: v = valor que conta (segundos, jogadas ou pontos), t = tempo em ms (desempate), s = estrelas.
+   */
+  const LOWER = { fio: true, brasas: true, jarls: true, drakkar: true, avalanche: false };
+  const better = (mode, a, b) => !b || (a.v === b.v ? a.t < b.t : LOWER[mode] ? a.v < b.v : a.v > b.v);
+  const scores = {
+    /** Junta um resultado. @returns {boolean} true se é o melhor desta pessoa neste nível */
+    put(mode, n, rec, who = player() || 'Viajante') {
+      const all = store.get('scores', {}), row = ((all[mode] = all[mode] || {})[n] = all[mode][n] || {}), old = row[who], win = better(mode, rec, old);
+      // As estrelas e o valor podem vir de tentativas diferentes: nunca se perde uma estrela por ir mais depressa.
+      row[who] = Object.assign({}, win ? rec : old, { s: Math.max(rec.s, old ? old.s : 0) });
+      store.set('scores', all);
+      return win;
+    },
+    /** Classificação de um nível, do melhor para o pior. @returns {{who:string,v:number,t:number,s:number,me:boolean}[]} */
+    table(mode, n) {
+      const row = (store.get('scores', {})[mode] || {})[n] || {}, me = player() || 'Viajante';
+      return Object.keys(row).map((who) => Object.assign({ who, me: who === me }, row[who])).sort((a, b) => (better(mode, a, b) ? -1 : 1));
+    },
+    /** Melhor resultado dos outros, para mostrar quem há a bater. */
+    rival(mode, n) { return scores.table(mode, n).find((x) => !x.me) || null; },
+    /** Valor por extenso. */
+    text(mode, v) { return mode === 'avalanche' ? v.toLocaleString('pt-PT') + ' pts' : mode === 'drakkar' ? v + (v === 1 ? ' jogada' : ' jogadas') : Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); },
+    /** Resultados do jogador atual num texto curto, para enviar noutro telemóvel dentro de um endereço. */
+    pack() {
+      const me = player(), all = store.get('scores', {}), s = {};
+      for (const m in all) for (const n in all[m]) if (all[m][n][me]) { const x = all[m][n][me]; (s[m] = s[m] || {})[n] = [x.v, x.t, x.s]; }
+      return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ n: me, s })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    },
+    /**
+     * Junta os resultados recebidos num endereço. O texto vem de fora: só entram números dentro dos limites.
+     * @returns {{who:string,count:number}|null} null se o texto não presta
+     */
+    unpack(text) {
+      try {
+        const raw = atob(text.replace(/-/g, '+').replace(/_/g, '/')), d = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
+        const who = String(d.n || '').replace(/\|/g, '').trim().slice(0, 16);
+        if (!who || who === '__proto__') return null;
+        let count = 0;
+        for (const m of MODES) for (const n in (d.s && d.s[m]) || {}) {
+          const [v, t, st] = d.s[m][n], k = Number(n);
+          if (![v, t, st, k].every(Number.isFinite) || k < 1 || k > 9999 || v < 0 || v > 1e7 || t < 0) continue;
+          scores.put(m, k, { v, t, s: Math.min(3, Math.max(1, Math.round(st))) }, who); count++;
+        }
+        return { who, count };
+      } catch (e) { return null; }
+    },
+  };
+
+  /** Muda de página com um escurecer curto. @param {boolean} replace true para não deixar rasto no botão voltar. */
+  function leave(url, replace) {
+    document.body.classList.add('leaving');
+    setTimeout(() => (replace ? location.replace(url) : (location.href = url)), 240);
+  }
+  addEventListener('pageshow', () => document.body.classList.remove('leaving'));
+  document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a && !a.target && !e.defaultPrevented && !a.getAttribute('href').startsWith('#')) { e.preventDefault(); sound.click(); leave(a.href); } });
+
   let ctx = null;
-  /** Nota curta sintetizada, para não haver ficheiros de som. */
+  const samples = {}, BASE = new URL('../art/sfx/', document.currentScript.src).href;
+  const audio = () => { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
+  /**
+   * Toca um som gravado (art/sfx). O primeiro pedido carrega-o; os seguintes saem logo.
+   * @param {string} name Ficheiro sem extensão. @param {number} vol Volume. @param {number} rate Velocidade (tom).
+   */
+  function play(name, vol = 0.6, rate = 1) {
+    if (!store.get('sound', true)) return;
+    try {
+      const c = audio();
+      samples[name] = samples[name] || fetch(BASE + name + '.mp3').then((r) => r.arrayBuffer()).then((b) => c.decodeAudioData(b));
+      const asked = c.currentTime;
+      samples[name].then((buf) => {
+        if (c.currentTime - asked > 0.6) return; // chegou tarde demais: um som fora de tempo é pior do que nenhum
+        const src = c.createBufferSource(), g = c.createGain();
+        src.buffer = buf; src.playbackRate.value = rate; g.gain.value = vol;
+        src.connect(g).connect(c.destination); src.start();
+      }).catch(() => {});
+    } catch (e) { /* sem som */ }
+  }
+  /** Nota curta sintetizada, para melodias que sobem com o progresso. */
   function tone(freq, dur = 0.12, type = 'triangle', gain = 0.12, slide = 1) {
     if (!store.get('sound', true)) return;
     try {
-      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === 'suspended') ctx.resume();
-      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+      const c = audio(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
       o.type = type; o.frequency.setValueAtTime(freq, t);
       o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
       g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur);
     } catch (e) { /* sem som */ }
   }
   const scale = [0, 2, 3, 5, 7, 9, 10];
   const sound = {
-    tone,
+    play, tone,
     /** Nota de uma escala menor: passos seguidos soam a melodia que sobe. */
-    step: (i) => tone(196 * Math.pow(2, (scale[i % 7] + 12 * Math.floor((i % 21) / 7)) / 12), 0.14),
-    win: () => [0, 2, 4, 7].forEach((s, k) => setTimeout(() => sound.step(s + 7), k * 110)),
-    no: () => tone(120, 0.12, 'square', 0.05, 0.7),
-    thud: () => tone(90, 0.18, 'sine', 0.3, 0.5),
+    step: (i) => { tone(196 * Math.pow(2, (scale[i % 7] + 12 * Math.floor((i % 21) / 7)) / 12), 0.16, 'triangle', 0.09); play(i % 2 ? 'put1' : 'put2', 0.22, 1.15 + (i % 7) * 0.05); },
+    win: () => play('win', 0.7), no: () => play('button', 0.5, 0.6), thud: () => play('stone', 0.4, 0.8), click: () => play('button', 0.5),
   };
   const buzz = (ms) => { if (store.get('sound', true) && navigator.vibrate) navigator.vibrate(ms); };
   document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
@@ -109,8 +183,8 @@
   function session(mode) {
     const q = new URLSearchParams(location.search), saga = q.has('saga'), key = saga ? 'saga' : mode;
     const k = progress.level('saga'), log = openLog(key), at = sagaLevel(k);
-    const goto = (j) => location.replace('../' + sagaLevel(j).mode + '/index.html?saga=1');
-    if (saga && at.mode !== mode) goto(k);
+    const goto = (j) => leave('../' + sagaLevel(j).mode + '/index.html?saga=1', true);
+    if (saga && at.mode !== mode) location.replace('../' + at.mode + '/index.html?saga=1');
     const skip = document.getElementById('skip');
     if (saga && skip) {
       skip.hidden = false;
@@ -122,7 +196,7 @@
       // ?n=12 abre um nível à escolha, para testar.
       first: Number(q.get('n')) || (saga ? at.n : progress.level(mode)),
       title: (n) => (saga ? 'Saga · ' + k : 'Nível ' + n),
-      won: (n) => { log.bump('won'); if (saga) log.bump('won_' + mode); progress.setLevel(key, Math.max(progress.level(key), (saga ? k : n) + 1)); },
+      won: (n, rec) => { if (rec) scores.put(mode, n, rec); log.bump('won'); if (saga) log.bump('won_' + mode); progress.setLevel(key, Math.max(progress.level(key), (saga ? k : n) + 1)); },
       next: (n, load) => (saga ? goto(k + 1) : load(n + 1)),
     };
   }
@@ -131,10 +205,10 @@
   function duration(ms) { const s = Math.round(ms / 1000); return s < 60 ? s + ' segundos' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; }
   /** Liga o botão de som de um ecrã. @param {HTMLElement} btn */
   function wireSound(btn) {
-    const label = () => { btn.textContent = store.get('sound', true) ? '♪' : '×'; };
+    const label = () => { btn.textContent = '♪'; btn.classList.toggle('mute', !store.get('sound', true)); };
     btn.onclick = () => { store.set('sound', !store.get('sound', true)); label(); };
     label();
   }
 
-  window.Wyrd = { sagaLevel, session, duration, wireSound, store, day, player, openLog, progress, sound, buzz };
+  window.Wyrd = { MODES, scores, leave, sagaLevel, session, duration, wireSound, store, day, player, openLog, progress, sound, buzz };
 })();

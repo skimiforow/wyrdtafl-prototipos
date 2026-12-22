@@ -1,24 +1,16 @@
 <!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Jarls</title><link rel="stylesheet" href="../shared/style.css?v=3">
+<meta name="theme-color" content="#0b1118"><title>Jarls</title><link rel="stylesheet" href="../shared/style.css?v=4">
 <style>
-#stage { flex:1; min-height:0; display:grid; place-items:center; touch-action:none; }
-#grid { display:grid; width:min(94vw,62vh,560px); aspect-ratio:1; border:3px solid #0b131a; border-radius:10px; overflow:hidden; }
-.cell { display:grid; place-items:center; min-width:0; min-height:0; border:0 solid #0b131a; box-shadow:inset 0 0 0 .5px rgba(11,19,26,.45); }
-.cell svg { width:78%; height:78%; pointer-events:none; }
-.cell.auto::after,.cell.mark::after { content:''; width:16%; height:16%; border-radius:50%; background:rgba(11,19,26,.35); }
-.cell.mark::after { width:30%; height:30%; border-radius:0; background:linear-gradient(45deg,transparent 42%,#0b131a 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#0b131a 42% 58%,transparent 58%); }
-.cell.bad { background:#8e1f16 !important; }
-.cell.hint { outline:3px solid #fff; outline-offset:-5px; }
-.cell.jarl svg { animation:pop .16s ease-out; }
-@keyframes pop { from { transform:scale(.5); } }
-@media (prefers-reduced-motion:reduce) { .cell.jarl svg { animation:none; } }
+.cell { position:relative; display:grid; place-items:center; min-width:0; min-height:0; border:solid #0a0c0f; border-width:0; background:url(../art/tile/cell_empty.webp) center/112% 112%; background-blend-mode:overlay; }
+.board > div { gap:0; background:#0a0c0f; box-shadow:0 0 0 3px #0a0c0f; }
+.cell::before { content:''; position:absolute; inset:0; box-shadow:inset 0 0 0 .5px #0007,inset 0 2px 3px #fff4,inset 0 -3px 5px #0006; }
+.cell.mark::after,.cell.auto::after { content:''; position:absolute; inset:30%; background:linear-gradient(45deg,#0000 44%,#120c06 44% 56%,#0000 56%),linear-gradient(-45deg,#0000 44%,#120c06 44% 56%,#0000 56%); } .cell.auto::after { inset:39%; opacity:.42; }
+.cell img { position:relative; width:98%; height:98%; object-fit:contain; filter:drop-shadow(0 4px 3px #000b); animation:drop .32s cubic-bezier(.3,1.5,.5,1); pointer-events:none; } @keyframes drop { from { transform:translateY(-60%) scale(1.5); opacity:0; } }
+.cell.bad { background-color:#c0170c !important; } .cell.bad::before { box-shadow:inset 0 0 0 3px #ff4a36; } .cell.bad img { animation:shake .35s; } @keyframes shake { 25% { transform:translateX(-7%); } 75% { transform:translateX(7%); } }
+.cell.hint::before { box-shadow:inset 0 0 0 4px #ffe08a,inset 0 0 16px #ffb03a; }
+.won .cell img { animation:cheer .6s calc(var(--k)*20ms) both; } @keyframes cheer { 40% { transform:translateY(-22%) scale(1.15); } }
 </style></head>
-<body class="game">
-<div class="bar"><a href="../index.html" aria-label="Voltar">‹</a><h1 id="title"></h1><button id="skip" aria-label="Saltar nível" hidden>⇥</button><button id="sound" aria-label="Som"></button></div>
-<div class="tip" id="tip" aria-live="polite"></div>
-<div id="stage"><div id="grid"></div></div>
-<div class="tools"><button id="clear">Recomeçar</button><button id="hint">Dica</button></div>
-<div class="sheet" id="sheet" hidden><div><h2>Cada jarl no seu lugar</h2><p id="time"></p><button class="main" id="next">Próximo nível</button></div></div>
-<script src="../shared/common.js?v=3"></script><script src="logic.js?v=3"></script><script src="levels.js?v=3"></script><script src="view.js?v=3"></script>
+<body>
+<script src="../shared/common.js?v=4"></script><script src="../shared/ui.js?v=4"></script><script src="logic.js?v=4"></script><script src="levels.js?v=4"></script><script src="view.js?v=4"></script>
 </body></html>

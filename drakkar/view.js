@@ -1,26 +1,30 @@
 // Drakkar no Gelo: ecrã e toque. As regras vivem em logic.js.
 (function () {
-  const D = DrakkarLogic, { sound, buzz } = Wyrd, ses = Wyrd.session('drakkar'), log = ses.log;
-  const $ = (id) => document.getElementById(id), cv = $('board'), cx = cv.getContext('2d');
+  const D = DrakkarLogic, { sound, buzz } = Wyrd, ui = UI.mount('drakkar', [{ id: 'undo', label: 'Desfazer', icon: 'undo' }, { id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
+  const ses = Wyrd.session('drakkar'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), cv = UI.el('canvas'), cx = cv.getContext('2d'), label = UI.el('div', 'clock');
+  cv.id = 'board'; ui.stage.append(cv); ui.hud.append(label);
+  const img = UI.images(['ui/board', 'item/drakkar', 'item/rock', 'item/port', 'item/gate', 'item/runestone', 'item/current', 'item/whirlpool'], () => { ice = null; draw(); });
   const TIPS = {
     1: 'Desliza o dedo: o barco só para quando bate em algo. Leva-o ao porto dourado.', 2: 'Usa as rochas para parar no sítio certo.',
     4: 'Apanha a runa primeiro: só depois o porto abre.', 9: 'As correntes mudam a direção do barco.', 15: 'Um remoinho leva o barco ao outro.',
   };
-  let n, lv, s, history, moves, box, busy, won, started, ship, trail = [], run = 0;
+  let n, lv, s, history, moves, box, busy, won, ship, trail = [], run = 0, ice = null;
 
   /** Abre um nível. @param {number} k Número do nível (depois do último, a lista repete-se). */
   function load(k) {
-    n = k; lv = DRAKKAR_LEVELS[(k - 1) % DRAKKAR_LEVELS.length]; started = 0;
-    $('title').textContent = ses.title(k); $('sheet').hidden = true; $('tip').textContent = TIPS[k] || '';
+    n = k; lv = DRAKKAR_LEVELS[(k - 1) % DRAKKAR_LEVELS.length]; ice = null; clock.restart();
+    ui.title(ses.title(k)); ui.tip(TIPS[k] || ''); ui.rival(k);
     reset(); layout();
   }
   function reset() { run++; s = { at: lv.start, got: 0 }; history = []; moves = 0; busy = won = false; trail = []; ship = { ...xy(s.at), dir: 0, size: 1 }; count(); if (box) draw(); }
-  const count = () => { $('count').textContent = `${moves} ${moves === 1 ? 'jogada' : 'jogadas'} · melhor caminho: ${lv.best}`; $('undo').disabled = !history.length; };
+  // Cada dica conta como uma jogada: senão, pedir dicas dava sempre o primeiro lugar.
+  const value = () => moves + clock.hints;
+  const count = () => { label.textContent = `${value()} / ${lv.best} `; label.append(UI.el('small', '', 'jogadas')); label.setAttribute('aria-label', `${value()} jogadas; o melhor caminho tem ${lv.best}`); $('undo').disabled = !history.length; };
   const xy = (c) => ({ x: c % lv.n, y: Math.floor(c / lv.n) });
   function layout() {
-    const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, size = Math.min((w - 28) / lv.n, (h - 8) / lv.n, 96);
+    const dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight, size = Math.min((w - 44) / lv.n, (h - 48) / lv.n, 104);
     cv.width = w * dpr; cv.height = h * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    box = { s: size, x: (w - size * lv.n) / 2, y: (h - size * lv.n) / 2, w, h };
+    box = { s: size, x: (w - size * lv.n) / 2, y: (h - size * lv.n) / 2, w, h, dpr }; ice = null;
     draw();
   }
   const mid = (p) => [box.x + (p.x + 0.5) * box.s, box.y + (p.y + 0.5) * box.s];
@@ -28,41 +32,44 @@
   function on(p, fn, turn = 0, size = 1) { const [x, y] = mid(p); cx.save(); cx.translate(x, y); cx.rotate(turn); cx.scale(box.s * size, box.s * size); fn(); cx.restore(); }
   const path = (pts, close) => { cx.beginPath(); pts.forEach(([x, y], i) => (i ? cx.lineTo(x, y) : cx.moveTo(x, y))); if (close) cx.closePath(); };
 
+  /** Placa de gelo desenhada uma só vez por nível: mar escuro por baixo, veios e reflexos por cima. */
+  function sheet() {
+    const m = Math.ceil(box.s * lv.n), k = box.dpr, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = m * k; x.scale(k, k);
+    let seed = n * 97 + 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const g = x.createLinearGradient(0, 0, m, m); g.addColorStop(0, '#d9f1f7'); g.addColorStop(0.45, '#9ccfe0'); g.addColorStop(1, '#5d9dbb'); x.fillStyle = g; x.fillRect(0, 0, m, m);
+    for (let i = 0; i < 26; i++) { const r = m * (0.05 + rnd() * 0.17), px = rnd() * m, py = rnd() * m, q = x.createRadialGradient(px, py, 0, px, py, r); q.addColorStop(0, i % 3 ? 'rgba(255,255,255,.28)' : 'rgba(18,80,120,.25)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, m, m); }
+    x.lineCap = 'round';
+    for (let i = 0; i < 13; i++) { let px = rnd() * m, py = rnd() * m, a = rnd() * 6.3; x.beginPath(); x.moveTo(px, py); for (let j = 0; j < 6; j++) { a += (rnd() - 0.5) * 1.3; px += Math.cos(a) * m * 0.05; py += Math.sin(a) * m * 0.05; x.lineTo(px, py); } x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 1 + rnd() * 1.6; x.stroke(); }
+    // Grelha discreta: ajuda a contar casas sem parecer papel quadriculado.
+    for (let c2 = 0; c2 < lv.n * lv.n; c2++) if ((c2 % lv.n + Math.floor(c2 / lv.n)) % 2) { x.fillStyle = 'rgba(20,78,112,.13)'; x.fillRect((c2 % lv.n) * box.s, Math.floor(c2 / lv.n) * box.s, box.s, box.s); }
+    const e = x.createRadialGradient(m / 2, m / 2, m * 0.4, m / 2, m / 2, m * 0.75); e.addColorStop(0, 'rgba(6,34,54,0)'); e.addColorStop(1, 'rgba(6,34,54,.5)'); x.fillStyle = e; x.fillRect(0, 0, m, m);
+    return c;
+  }
+  const pic = (im, size, y = 0) => { if (im.naturalWidth) cx.drawImage(im, -size / 2, -size / 2 + y, size, size); };
+  const shade = (rx, ry, y) => { cx.fillStyle = 'rgba(8,36,54,.4)'; cx.beginPath(); cx.ellipse(0, y, rx, ry, 0, 0, 7); cx.fill(); };
+
   function draw() {
-    const { s: z, x, y } = box, m = z * lv.n;
+    if (!box || !ship) return;
+    const { s: z, x, y } = box, m = z * lv.n, now = performance.now();
+    ice = ice || sheet();
     cx.clearRect(0, 0, box.w, box.h); cx.lineCap = cx.lineJoin = 'round';
-    cx.beginPath(); cx.roundRect(x - 6, y - 6, m + 12, m + 12, 14); cx.fillStyle = '#5d7c8c'; cx.fill();
-    for (let c = 0; c < lv.n * lv.n; c++) { const p = xy(c); cx.fillStyle = (p.x + p.y) % 2 ? '#c4e2ee' : '#d3ebf4'; cx.fillRect(x + p.x * z, y + p.y * z, z + 0.5, z + 0.5); }
-    for (const c in lv.currents) on(xy(+c), () => {
-      cx.fillStyle = '#3d94bd'; cx.beginPath(); cx.roundRect(-.44, -.44, .88, .88, .14); cx.fill();
-      cx.strokeStyle = '#fff'; cx.lineWidth = .09; for (const q of [.16, -.12]) { path([[-.2, q + .08], [0, q - .12], [.2, q + .08]]); cx.stroke(); }
-    }, (lv.currents[c] * Math.PI) / 2);
-    (lv.whirls || []).forEach((c) => on(xy(c), () => {
-      cx.fillStyle = '#174a68'; cx.beginPath(); cx.arc(0, 0, .42, 0, 7); cx.fill();
-      cx.strokeStyle = '#8fd6f5'; cx.lineWidth = .06; cx.beginPath(); for (let a = 0; a < 12; a += 0.2) cx.lineTo(Math.cos(a) * a * .029, Math.sin(a) * a * .029); cx.stroke();
-    }));
+    UI.frame(cx, img.board, x, y, m, m, Math.min(20, z * 0.36)); cx.drawImage(ice, x, y, m, m);
+    for (const c in lv.currents) on(xy(+c), () => pic(img.current, .98), (lv.currents[c] * Math.PI) / 2);
+    (lv.whirls || []).forEach((c) => on(xy(c), () => pic(img.whirlpool, 1), now / 1400));
     const open = s.got === (1 << lv.runes.length) - 1;
     on(xy(lv.port), () => {
-      // Fechado, o porto fica cinzento e com barras; aberto, dourado. Não depende só da cor.
-      cx.fillStyle = open ? '#e0ae4a' : '#8c989e'; cx.beginPath(); cx.roundRect(-.46, -.46, .92, .92, .12); cx.fill();
-      cx.fillStyle = open ? '#fff0c2' : '#5a666d'; cx.beginPath(); cx.arc(0, .02, .3, Math.PI, 0); cx.lineTo(.3, .36); cx.lineTo(-.3, .36); cx.fill();
-      if (!open) { cx.strokeStyle = '#c9d3d8'; cx.lineWidth = .06; for (const q of [-.15, 0, .15]) { path([[q, -.24], [q, .34]]); cx.stroke(); } }
+      // Fechado, o porto fica apagado e atrás de uma grade; aberto, brilha. Não depende só da cor.
+      if (open) { const r = .74 + Math.sin(now / 350) * .05, g = cx.createRadialGradient(0, 0, .1, 0, 0, r); g.addColorStop(0, 'rgba(255,206,92,.95)'); g.addColorStop(1, 'rgba(255,190,70,0)'); cx.fillStyle = g; cx.fillRect(-1, -1, 2, 2); }
+      cx.globalAlpha = open ? 1 : .55; pic(img.port, 1.04); cx.globalAlpha = 1; if (!open) pic(img.gate, .74);
     });
-    lv.runes.forEach((c, i) => { if (!(s.got & (1 << i))) on(xy(c), () => {
-      path([[-.24, .28], [-.28, -.1], [-.1, -.32], [.14, -.3], [.27, -.06], [.24, .28]], true); cx.fillStyle = '#b3322a'; cx.fill();
-      cx.strokeStyle = '#ffe3a3'; cx.lineWidth = .07; path([[-.06, .18], [-.06, -.2], [.1, -.08], [-.06, .03]]); cx.stroke();
-    }); });
-    for (const c of lv.rocks) on(xy(c), () => {
-      path([[-.44, .4], [-.4, -.04], [-.16, -.4], [.14, -.3], [.42, .02], [.44, .4]], true); cx.fillStyle = '#47555e'; cx.fill();
-      path([[-.16, -.4], [.14, -.3], [.05, .02], [-.2, -.04]], true); cx.fillStyle = '#6f808a'; cx.fill();
-    });
-    cx.strokeStyle = 'rgba(255,255,255,.85)'; cx.lineWidth = z * 0.12;
-    for (const g of trail) if (g.length > 1) { path(g.map(mid)); cx.stroke(); }
-    on(ship, () => {
-      cx.beginPath(); cx.moveTo(0, -.46); cx.bezierCurveTo(.3, -.2, .26, .24, 0, .44); cx.bezierCurveTo(-.26, .24, -.3, -.2, 0, -.46); cx.fillStyle = '#6b431f'; cx.fill(); cx.strokeStyle = '#2c1a0a'; cx.lineWidth = .045; cx.stroke();
-      cx.fillStyle = '#efe6d2'; cx.fillRect(-.32, -.09, .64, .2); cx.fillStyle = '#c23b2a'; for (const q of [-.32, -.064, .192]) cx.fillRect(q, -.09, .128, .2);
-    }, (ship.dir * Math.PI) / 2, ship.size);
+    lv.runes.forEach((c, i) => { if (!(s.got & (1 << i))) on(xy(c), () => { shade(.26, .1, .36); pic(img.runestone, .9, Math.sin(now / 420 + i) * .035 - .03); }); });
+    for (const c of lv.rocks) on(xy(c), () => { shade(.46, .2, .3); pic(img.rock, 1.08, -.03); });
+    // Rasto de espuma: largo e ténue, com um risco claro no meio.
+    for (const g of trail) if (g.length > 1) for (const [w, a] of [[.34, .22], [.16, .45], [.05, .9]]) { path(g.map(mid)); cx.strokeStyle = `rgba(255,255,255,${a})`; cx.lineWidth = z * w; cx.stroke(); }
+    on(ship, () => { shade(.27, .43, .06); pic(img.drakkar, 1.14); }, (ship.dir * Math.PI) / 2, ship.size);
   }
+  // Remoinhos, runas e porto mexem devagar: 20 imagens por segundo chegam e poupam bateria.
+  setInterval(() => { if (!busy && !document.hidden) draw(); }, 50);
 
   const tween = (ms, fn) => new Promise((done) => { const t0 = performance.now(), mine = run; (function go(t) { if (mine !== run) return; const k = Math.min(1, Math.max(0, (t - t0) / ms)); fn(k); draw(); k < 1 ? requestAnimationFrame(go) : done(); })(t0); });
   /** @param {number} dir Direção. */
@@ -71,11 +78,10 @@
     ship.dir = dir;
     const t = D.slide(lv, s, dir);
     if (!t) { sound.no(); draw(); return; }
-    if (!started) started = Date.now();
     busy = true; history.push(s); moves++; count();
     const mine = run; let last = s.at;
     trail = [[xy(last)]];
-    sound.tone(260, 0.12 + t.path.length * 0.04, 'sine', 0.12, 1.6);
+    sound.play('ice', 0.4, 1.3); sound.tone(260, 0.12 + t.path.length * 0.04, 'sine', 0.08, 1.6);
     for (const p of t.path) {
       const a = xy(last), b = xy(p.c);
       ship.dir = p.dir;
@@ -98,13 +104,13 @@
     if (t.won) finish(); else { sound.thud(); buzz(8); }
   }
   function finish() {
-    won = true; sound.win(); buzz(40); ses.won(n);
-    $('time').textContent = moves <= lv.best ? `${moves} jogadas: o melhor caminho!` : `${moves} jogadas · o melhor caminho tem ${lv.best}`;
-    setTimeout(() => { $('sheet').hidden = false; }, 500);
+    won = true; clock.stop();
+    const v = value();
+    UI.victory(ses, 'drakkar', n, { v, t: clock.ms(), s: v <= lv.best ? 3 : v <= lv.best + 2 ? 2 : 1 }, { title: 'Chegaste ao porto', text: v <= lv.best ? 'O melhor caminho!' : `O melhor caminho tem ${lv.best} jogadas.`, load, delay: 500 });
   }
 
   let from = null;
-  addEventListener('pointerdown', (e) => { if (e.isPrimary && !e.target.closest('button,a')) from = [e.clientX, e.clientY]; });
+  addEventListener('pointerdown', (e) => { if (e.isPrimary && !e.target.closest('button,a,.sheet')) from = [e.clientX, e.clientY]; });
   addEventListener('pointermove', (e) => {
     if (!from || !e.isPrimary) return;
     const dx = e.clientX - from[0], dy = e.clientY - from[1];
@@ -119,15 +125,13 @@
   $('clear').onclick = () => { if (!won) reset(); };
   $('hint').onclick = () => {
     if (busy || won) return;
-    log.bump('hints');
+    log.bump('hints'); clock.hint(); ui.hitClock(); count();
     const m = D.solve(lv, s).moves;
     if (m) return move(m[0]);
     // Daqui já não se chega ao porto: diz-se isso e volta-se ao início.
-    $('tip').textContent = 'Daqui já não se chegava ao porto. De novo, do início.';
+    ui.tip('Daqui já não se chegava ao porto. De novo, do início.', true);
     reset();
   };
-  $('next').onclick = () => ses.next(n, load);
-  Wyrd.wireSound($('sound'));
   addEventListener('resize', layout);
   load(ses.first);
   window.__test = { get level() { return lv; }, get s() { return s; }, get busy() { return busy; } };

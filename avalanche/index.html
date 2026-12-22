@@ -1,25 +1,32 @@
 <!doctype html>
 <html lang="pt"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Avalanche</title><link rel="stylesheet" href="../shared/style.css?v=3">
+<title>Avalanche</title><link rel="stylesheet" href="../shared/style.css?v=4">
 <style>
-.hud { display:flex; align-items:center; justify-content:center; gap:18px; padding:0 14px; min-height:52px; }
-.moves { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
-.moves small { display:block; font-size:13px; font-weight:400; color:var(--dim); }
-.goal { display:flex; align-items:center; gap:6px; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
-.goal svg { width:34px; height:34px; } .goal.done { opacity:.45; }
-.tools { justify-content:space-between; }
-.spin { width:104px; height:68px; border-radius:18px; font-size:28px; line-height:1; padding:0; }
-.spin.off { opacity:.4; } .spin.call { border-color:var(--gold); box-shadow:0 0 0 3px rgba(224,174,74,.4); }
-.charge { display:grid; justify-items:center; gap:7px; color:var(--dim); font-size:14px; align-content:center; }
-.pips { display:flex; gap:6px; } .pips i { width:15px; height:15px; border-radius:50%; border:2px solid var(--gold); } .pips i.on { background:var(--gold); }
-.pips.small i { width:8px; height:8px; border-width:1.5px; border-color:var(--dim); } .pips.small i.on { background:var(--dim); }
+/* O canvas passa por trás da barra e dos botões: as peças que saltam não ficam cortadas. */
+#board { inset:-90px 0 -46px; height:calc(100% + 136px); }
+.bar, .hud, .tip, .tools { position:relative; z-index:2; } .hud, .tip { pointer-events:none; }
+.hud { flex-wrap:wrap; gap:4px 7px; padding:2px 6px; } .tip { font-size:15px; min-height:38px; padding:6px 14px; }
+.box { display:flex; align-items:center; gap:6px; height:46px; padding:0 11px 0 5px; border-radius:14px; background:linear-gradient(#1c252ee6,#0b1016e6); border:1px solid #8a6a38; box-shadow:inset 0 1px 0 #ffffff1f,0 3px 8px #0009; font:800 23px/1 Cinzel,Georgia,serif; color:#ffe9bd; text-shadow:0 2px 2px #000; font-variant-numeric:lining-nums tabular-nums; }
+.box img { width:34px; height:34px; object-fit:contain; } .box.low { border-color:#ff6a3a; color:#ff9c78; animation:low .7s ease-in-out infinite alternate; } @keyframes low { to { box-shadow:0 0 14px #ff5a2a; } }
+#goals { display:flex; gap:6px; } .goal { padding-right:11px; gap:4px; } .goal img { width:36px; height:36px; } .goal.done { color:#8ff0b0; border-color:#4fae74; } .goal.hit { animation:hit .3s; } @keyframes hit { 45% { transform:scale(1.18); filter:brightness(1.5); } }
+#score { display:block; min-width:62px; padding:6px 10px; text-align:center; font-size:17px; } #score small { display:block; font:600 11px/1 system-ui,sans-serif; color:var(--dim); margin-bottom:4px; }
+.rival { padding:2px 12px; font-size:13px; }
+/* Quatro botões na barra da Saga: um pouco mais pequenos para o título caber. */
+.bar { gap:5px; } .bar .round { width:46px; height:46px; } #camera svg { width:22px; height:22px; }
+.tools { align-items:center; justify-content:space-between; padding:0 16px 14px; max-width:480px; width:100%; align-self:center; }
+.spin { border:0; padding:0; width:92px; height:92px; background:url(../art/ui/btn_circle.webp) center/100% no-repeat; display:grid; place-items:center; filter:drop-shadow(0 5px 6px #000a); transition:transform .1s,filter .2s; }
+.spin img { width:52px; height:52px; object-fit:contain; } #right img { transform:scaleX(-1); } .spin:active { transform:scale(.92); } .spin.off { filter:grayscale(.85) brightness(.6); }
+.spin.call { animation:call .8s ease-in-out infinite alternate; } @keyframes call { to { transform:scale(1.07); filter:drop-shadow(0 0 16px #ffb43c) brightness(1.25); } }
+.charge { display:grid; justify-items:center; gap:8px; font:700 13px/1 system-ui,sans-serif; color:var(--bone); text-shadow:0 1px 2px #000; }
+.pips { display:flex; gap:9px; } .pips i { width:27px; height:27px; border-radius:50%; background:radial-gradient(circle at 35% 30%,#3a444e,#10161c 70%); border:2px solid #8a6a38; box-shadow:inset 0 2px 4px #000; transition:background .3s,box-shadow .3s; }
+.pips i.on { background:radial-gradient(circle at 35% 30%,#fff6cf,#ffb63f 45%,#b4560f); box-shadow:0 0 14px #ffa531; }
+.pips.small { gap:5px; } .pips.small i { width:20px; height:7px; border-radius:4px; border-width:1px; } .pips.small i.on { background:#ffb63f; box-shadow:0 0 7px #ffa531; }
+.over { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.pts { position:absolute; left:0; top:0; font:900 21px/1 Cinzel,Georgia,serif; color:#fff3c9; -webkit-text-stroke:4px #1a0f04; paint-order:stroke fill; font-variant-numeric:lining-nums; opacity:0; } .pts.big { font-size:31px; color:#ffcf5a; }
+.combo { position:absolute; left:0; right:0; top:8%; text-align:center; font:900 clamp(34px,10.6vw,72px)/1 Cinzel,Georgia,serif; opacity:0; }
+.gain { position:absolute; left:0; top:0; width:32px; height:32px; opacity:0; }
+.sorry { position:absolute; inset:0; margin:auto; height:max-content; max-width:300px; text-align:center; padding:22px; border-radius:14px; background:#0b1016f0; border:1px solid #8a6a38; }
 </style></head>
 <body class="game">
-<div class="bar"><a href="../index.html" aria-label="Voltar">‹</a><h1 id="title"></h1><button id="skip" aria-label="Saltar nível" hidden>⇥</button><button id="camera" aria-label="Repor a vista">⌖</button><button id="sound" aria-label="Som"></button></div>
-<div class="hud"><div class="moves"><span id="moves"></span><small>jogadas</small></div><div class="hud" id="goals"></div></div>
-<div class="tip" id="tip" aria-live="polite"></div>
-<canvas id="board"></canvas>
-<div class="tools"><button class="spin" id="left" aria-label="Rodar para a esquerda">⟲</button><div class="charge"><div class="pips" id="charges"></div><div class="pips small" id="steps"></div></div><button class="spin" id="right" aria-label="Rodar para a direita">⟳</button></div>
-<div class="sheet" id="sheet" hidden><div><h2 id="endTitle"></h2><p id="endText"></p><button class="main" id="go"></button></div></div>
-<script src="../shared/rng.js?v=3"></script><script src="../shared/common.js?v=3"></script><script src="logic.js?v=3"></script><script src="levels.js?v=3"></script><script src="view.js?v=3"></script>
+<script src="../shared/rng.js?v=4"></script><script src="../shared/common.js?v=4"></script><script src="../shared/ui.js?v=4"></script><script src="logic.js?v=4"></script><script src="levels.js?v=4"></script><script type="module" src="view.js?v=4"></script>
 </body></html>
