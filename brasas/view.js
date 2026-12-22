@@ -1,8 +1,8 @@
 // Brasas e Geada: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=6';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=6';
-import { GOLD, box, medal, runeBody, enamel } from '../shared/altar/shapes.js?v=6';
+import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=7';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=7';
+import { GOLD, box, medal, runeBody, enamel } from '../shared/altar/shapes.js?v=7';
 
 const B = BrasasLogic, { sound, buzz } = Wyrd, ui = UI.mount('brasas', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('brasas'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id);

@@ -1,6 +1,6 @@
 // Altar (comum a todos os modos): peças e materiais que mais do que um modo usa.
 import * as THREE from '../vendor/three.min.js?v=4';
-import { loft, roundPoly, radial, merge, tint, bar } from './geometry.js?v=6';
+import { loft, roundPoly, radial, merge, tint, bar } from './geometry.js?v=7';
 
 export const box = (h) => [[h, h], [-h, h], [-h, -h], [h, -h]];
 export const GOLD = [1, 0.66, 0.24], IRON = [0.025, 0.03, 0.045];

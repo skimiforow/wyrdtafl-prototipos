@@ -7,7 +7,7 @@
     avalanche: { name: 'Avalanche', short: 'Avalanche', bg: 'altar_aurora', motes: 'snow' },
     brasas: { name: 'Brasas e Geada', short: 'Brasas', bg: 'forja_muspelheim', motes: 'ember' },
     jarls: { name: 'Jarls', short: 'Jarls', bg: 'salao_jarl', motes: 'ember' },
-    drakkar: { name: 'Drakkar no Gelo', short: 'Drakkar', bg: 'templo_gelo', motes: 'snow' },
+    drakkar: { name: 'Drakkar no Fiorde', short: 'Drakkar', bg: 'cais_fiorde', motes: 'snow' },
   };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;

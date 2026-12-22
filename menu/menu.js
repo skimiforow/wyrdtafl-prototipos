@@ -3,7 +3,7 @@
   const { store, player, scores, sound, MODES } = Wyrd, { el, art, button } = UI, $ = (id) => document.getElementById(id);
   const ABOUT = {
     fio: 'Traça um só fio que passe por todas as casas.', avalanche: 'Junta runas e roda o altar para as fazer cair.',
-    brasas: 'Fogo e gelo em equilíbrio, sem três iguais seguidos.', jarls: 'Um chefe por linha, por coluna e por clã.', drakkar: 'Desliza o barco pelo gelo até ao porto.',
+    brasas: 'Fogo e gelo em equilíbrio, sem três iguais seguidos.', jarls: 'Um chefe por linha, por coluna e por clã.', drakkar: 'Desliza o barco pelo fiorde até ao porto.',
   };
   const stars = (k) => '★'.repeat(k) + '☆'.repeat(3 - k);
   // O cenário 3D é um módulo à parte e pode falhar: fala-se com ele por este nome, se existir.
@@ -24,10 +24,22 @@
     $('play').hidden = !known && all.length > 0; $('play').firstChild.textContent = known || !all.length ? 'Entrar' : 'Criar perfil';
     $('profile').children[0].textContent = player(); $('profile').children[1].textContent = `Saga ${Wyrd.progress.level('saga')} · ${total(player())} ★`;
     box.textContent = '';
-    all.forEach((n) => { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', n === player()); b.onclick = () => { sound.click(); store.set('player', n); enter(); }; box.append(b); });
+    all.forEach((n) => { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', n === player()); b.onclick = () => { sound.click(); store.set('player', n); enter(); }; const x = el('button', 'drop', '✕'), pair = el('span'); x.type = 'button'; x.setAttribute('aria-label', 'Apagar ' + n); x.onclick = () => dropProfile(n); pair.append(b, x); box.append(pair); });
     $('name').placeholder = all.length ? 'Novo perfil' : 'O teu nome';
   }
-  $('notice').hidden = !Telemetry.on; // só se avisa quando há mesmo envio
+  const line = (title, text) => { const p = el('p', 'info'); p.append(el('b', '', title + ' '), text); return p; };
+  $('info').onclick = () => {
+    sound.click(); const p = sheet('Informação');
+    p.append(line('Classificação.', 'O teu nome e os teus resultados aparecem a quem joga: usa uma alcunha.'), line('Teste.', 'Registamos tempos de jogo, aparelho e erros, para melhorar o jogo. Só quem o faz vê esses dados.'), line('Perfis.', 'Para apagar um, abre a lista de perfis e toca no ✕ ao lado do nome.'));
+  };
+  /** Pede confirmação e apaga um perfil: progresso, resultados e lugar na classificação. */
+  function dropProfile(n) {
+    sound.click(); const p = sheet('Apagar ' + n + '?'), row = el('div', 'row'), no = button('Cancelar', { gold: true }), yes = button('Apagar');
+    p.append(el('p', '', 'Perdem-se os níveis, as estrelas e o lugar na classificação. Não dá para voltar atrás.'));
+    no.onclick = () => { sound.click(); p.parentNode.remove(); };
+    yes.onclick = () => { sound.play('stone', 0.4); Wyrd.forget(n); p.parentNode.remove(); profiles(true); };
+    row.append(yes, no); p.append(row);
+  }
   $('name').oninput = () => { if (store.get('names', []).length) $('play').hidden = !$('name').value.trim(); };
   function enter() { Wyrd.autoFull(); $('name').blur(); $('name').value = ''; sound.play('horn', 0.45); Telemetry.event('enter', { profiles: store.get('names', []).length }); openMenu(); }
   $('swap').onclick = () => { sound.click(); profiles(true); };

@@ -218,6 +218,18 @@
     label();
   }
 
+  /** Apaga um perfil deste telemóvel e pede ao servidor que o tire da classificação. @param {string} who Nome. */
+  function forget(who) {
+    const all = store.get('scores', {}), log = store.get('log', {}), seen = store.get('seen', {}), mine = (k) => k.startsWith(who + '|');
+    for (const m in all) for (const n in all[m]) delete all[m][n][who];
+    for (const o of [log, seen]) for (const k in o) if (mine(k)) delete o[k];
+    store.set('scores', all); store.set('log', log); store.set('seen', seen); store.set('names', store.get('names', []).filter((n) => n !== who));
+    for (const g of [...MODES, 'saga']) localStorage.removeItem('wyrd.level.' + who + '.' + g);
+    localStorage.removeItem('wyrd.sagaMix.' + who);
+    if (store.get('player', '') === who) store.set('player', '');
+    window.Service?.erase(who);
+  }
+
   // --- Escala ---
   /** Tamanho dos painéis (--z) e do menu (--zm), desenhados para 430x900. Só mexe em tablets e computadores; um telemóvel fica como está. */
   function fit() {
@@ -243,5 +255,5 @@
     btn.addEventListener('click', () => { if (document.fullscreenElement) { store.set('full', false); document.exitFullscreen(); } else enterFull(); });
     document.addEventListener('fullscreenchange', label); label();
   }
-  window.Wyrd = { MODES, scores, leave, sagaLevel, session, duration, wireSound, wireFull, autoFull, store, day, player, openLog, progress, sound, buzz };
+  window.Wyrd = { MODES, scores, leave, sagaLevel, session, duration, wireSound, wireFull, autoFull, forget, store, day, player, openLog, progress, sound, buzz };
 })();

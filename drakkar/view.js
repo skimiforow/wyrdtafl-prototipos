@@ -1,9 +1,10 @@
-// Drakkar no Gelo: ecrã e toque, em 3D. As regras vivem em logic.js.
+// Drakkar no Fiorde: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=6';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=6';
-import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=6';
-import { canvas } from '../shared/altar/textures.js?v=6';
+import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=7';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=7';
+import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=7';
+import { createWater } from './water.js?v=7';
+import { canvas } from '../shared/altar/textures.js?v=7';
 
 const D = DrakkarLogic, { sound, buzz } = Wyrd, ui = UI.mount('drakkar', [{ id: 'undo', label: 'Desfazer', icon: 'undo' }, { id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('drakkar'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), label = UI.el('div', 'clock'); ui.hud.append(label);
@@ -59,7 +60,8 @@ async function start() {
   table.batch('light', new THREE.PlaneGeometry(0.62, 0.86).translate(0, 0.46, -0.18), new THREE.MeshBasicMaterial({ map: tex.halo, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), 6);
   table.batch('rune', runeBody({ c: roundPoly(box(0.33), 0.09), b: 0.8 }), enamel({ color: '#d7321f' }));
   table.batch('glyph', glyph([[0, -.2, 0, .2], [0, -.2, .13, -.08], [.13, -.08, 0, .03]], 0.95), new THREE.MeshBasicMaterial({ vertexColors: true, color: '#ffe9ad', toneMapped: false }));
-  table.batch('stream', loft(roundPoly(box(0.47), 0.09, 4), [{ y: 0, c: 0.5 }, { y: 0.035, c: 1.1 }, { o: 0.03, y: 0.05, c: 1.5 }, { o: 0.06, y: 0.035, c: 0.8 }]), enamel({ color: '#1668b8' }));
+  const rush = canvas(64, 64, (x) => { x.fillStyle = '#1f86c4'; x.globalAlpha = 0.55; x.beginPath(); x.roundRect(2, 2, 60, 60, 12); x.fill(); x.strokeStyle = '#c9f0ff'; x.globalAlpha = 0.8; x.lineWidth = 2.5; x.stroke(); });
+  table.batch('stream', new THREE.PlaneGeometry(0.94, 0.94).rotateX(-Math.PI / 2).translate(0, 0.012, 0), new THREE.MeshBasicMaterial({ map: rush, transparent: true, depthWrite: false }), 1);
   const chevron = tex.chevron.clone(); chevron.needsUpdate = true;
   table.batch('arrow', new THREE.PlaneGeometry(0.66, 0.8).rotateX(-Math.PI / 2).translate(0, 0.055, 0), new THREE.MeshBasicMaterial({ map: chevron, color: '#8fe0ff', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }), 4);
   const spiral = canvas(256, 256, (x) => { const g = x.createRadialGradient(128, 128, 4, 128, 128, 126); g.addColorStop(0, '#02101c'); g.addColorStop(0.55, '#0d4a78'); g.addColorStop(1, '#3fa6d8'); x.fillStyle = g; x.beginPath(); x.arc(128, 128, 126, 0, 7); x.fill(); x.lineCap = 'round'; for (let k = 0; k < 3; k++) for (let a = 0; a < 7; a += 0.08) { const r = 8 + a * 16.5, q = a * 1.25 + (k * Math.PI * 2) / 3; x.fillStyle = `rgba(205,238,250,${0.12 + a * 0.07})`; x.beginPath(); x.arc(128 + Math.cos(q) * r, 128 + Math.sin(q) * r, 2 + a * 1.1, 0, 7); x.fill(); } });
@@ -67,25 +69,12 @@ async function start() {
   table.batch('lip', tint(new THREE.TorusGeometry(0.45, 0.035, 8, 40).scale(1, 1, 0.7).rotateX(Math.PI / 2).translate(0, 0.02, 0), [.75, .92, 1]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2 }));
   table.batch('foam', new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex.beam, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), 3);
   const boat = longship(); table.board.add(boat);
-  let sheet = null, n, lv, s, history, moves, busy = false, won, ship = { x: 0, z: 0, dir: 0, size: 1, tilt: 0 }, trail = [], tone = new THREE.Color();
+  const water = createWater(table.board), CALM = calm ? 0 : 1;
+  let n, lv, s, history, moves, busy = false, won, ship = { x: 0, z: 0, dir: 0, size: 1, tilt: 0 }, trail = [], tone = new THREE.Color();
 
-  /** Placa de gelo de um nível: azul profundo, bolhas presas e fendas brancas, com verniz por cima. */
-  function pour() {
-    if (sheet) { table.board.remove(sheet); sheet.geometry.dispose(); sheet.material.map.dispose(); sheet.material.dispose(); }
-    let seed = n * 97 + 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), m = 1024, z = m / lv.n;
-    const map = canvas(m, m, (x) => {
-      const g = x.createLinearGradient(0, 0, m, m); g.addColorStop(0, '#a5dcee'); g.addColorStop(0.5, '#5fb0d2'); g.addColorStop(1, '#2f7fae'); x.fillStyle = g; x.fillRect(0, 0, m, m);
-      for (let i = 0; i < 40; i++) { const r = m * (0.05 + rnd() * 0.16), a = rnd() * m, b = rnd() * m, q = x.createRadialGradient(a, b, 0, a, b, r); q.addColorStop(0, i % 3 ? 'rgba(235,252,255,.3)' : 'rgba(6,60,104,.34)'); q.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = q; x.fillRect(0, 0, m, m); }
-      for (let c = 0; c < lv.n * lv.n; c++) { const a = c % lv.n, b = Math.floor(c / lv.n); x.fillStyle = (a + b) % 2 ? 'rgba(4,52,92,.2)' : 'rgba(255,255,255,.07)'; x.fillRect(a * z, b * z, z, z); }
-      x.lineCap = 'round';
-      for (let i = 0; i < 20; i++) { let a = rnd() * m, b = rnd() * m, d = rnd() * 6.3; const pts = [[a, b]]; for (let j = 0; j < 7; j++) { d += (rnd() - 0.5) * 1.3; a += Math.cos(d) * m * 0.045; b += Math.sin(d) * m * 0.045; pts.push([a, b]); } for (const [w, c, o] of [[5, 'rgba(8,60,100,.35)', 3], [2.6, 'rgba(255,255,255,.75)', 0]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); pts.forEach(([p, q], k) => (k ? x.lineTo(p + o, q + o) : x.moveTo(p + o, q + o))); x.stroke(); } }
-      for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${0.15 + rnd() * 0.35})`; x.beginPath(); x.arc(rnd() * m, rnd() * m, 1 + rnd() * 4, 0, 7); x.fill(); }
-    });
-    sheet = new THREE.Mesh(new THREE.PlaneGeometry(lv.n + 0.06, lv.n + 0.06).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ map, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.8 })); table.board.add(sheet);
-  }
   /** Abre um nível. @param {number} k Número do nível (depois do último, a lista repete-se). */
   function load(k) {
-    n = k; lv = DRAKKAR_LEVELS[(k - 1) % DRAKKAR_LEVELS.length]; clock.restart(); table.open(lv.n); pour();
+    n = k; lv = DRAKKAR_LEVELS[(k - 1) % DRAKKAR_LEVELS.length]; clock.restart(); table.open(lv.n); water.pour(lv.n, [...lv.rocks, lv.port]);
     ui.title(ses.title(k)); ui.tip(TIPS[k] || ''); ui.rival(k); reset();
   }
   let turnRun = 0;
@@ -96,17 +85,18 @@ async function start() {
   function count() { label.textContent = `${value()} / ${lv.best} `; label.append(UI.el('small', '', 'jogadas')); label.setAttribute('aria-label', `${value()} jogadas; o melhor caminho tem ${lv.best}`); $('undo').disabled = !history.length; }
 
   table.onDraw = (now) => {
-    chevron.offset.y = (now / 1100) % 0.5;
+    chevron.offset.y = (now / 1100) % 0.5; water.flow(now * CALM, ship.x, ship.z, ship.size);
     const open = s.got === (1 << lv.runes.length) - 1, bob = Math.sin(now / 420);
     for (const c in lv.currents) { const p = at(+c), turn = -(lv.currents[c] * Math.PI) / 2; put('stream', ...p, { turn }); put('arrow', ...p, { turn: turn + Math.PI }); }
     for (const c of lv.whirls || []) { put('whirl', ...at(c), { turn: now / 650 }); put('lip', ...at(c)); put('halo', ...at(c), { y: 0.05, s: 1.7, tone: tone.setRGB(0.03, 0.2, 0.34).multiplyScalar(0.75 + 0.25 * bob) }); }
     // O porto chama sempre: em brasa enquanto está fechado, em ouro quando abre.
-    { const p = at(lv.port); put('shadow', p[0] + 0.1, p[1] + 0.06, { y: 0.015, s: 1.5 }); put('port', ...p, { tone: open ? 1.1 : 0.95 }); if (!open) { put('halo', ...p, { y: 0.1, s: 2.3, tone: tone.setRGB(0.6, 0.3, 0.06).multiplyScalar(0.75 + 0.25 * bob) }); put('light', ...p, { tone: tone.setRGB(1, 0.42, 0.1).multiplyScalar(0.7 + 0.3 * bob) }); } if (open) { put('halo', ...p, { y: 0.1, s: 2.6 + bob * 0.15, tone: tone.setRGB(1, 0.58, 0.14) }); put('light', ...p, { tone: tone.setRGB(1.5, 1, 0.4).multiplyScalar(0.9 + 0.1 * bob) }); } else put('bars', ...p); }
+    { const p = at(lv.port); put('shadow', p[0] + 0.1, p[1] + 0.06, { y: 0.015, s: 1.5 }); put('port', ...p, { tone: open ? 1.1 : 0.95 }); if (!open) { put('halo', ...p, { y: 0.1, s: 2.3, tone: tone.setRGB(0.42, 0.2, 0.04).multiplyScalar(0.75 + 0.25 * bob) }); put('light', ...p, { tone: tone.setRGB(1, 0.42, 0.1).multiplyScalar(0.7 + 0.3 * bob) }); } if (open) { put('halo', ...p, { y: 0.1, s: 2.6 + bob * 0.15, tone: tone.setRGB(1, 0.58, 0.14) }); put('light', ...p, { tone: tone.setRGB(1.5, 1, 0.4).multiplyScalar(0.9 + 0.1 * bob) }); } else put('bars', ...p); }
     lv.runes.forEach((c, i) => { if (s.got & (1 << i)) return; const p = at(c), o = { y: 0.12 + 0.06 * Math.sin(now / 420 + i), turn: Math.sin(now / 1100 + i) * 0.18, tilt: 0.12 }; put('halo', ...p, { y: 0.03, s: 2 + 0.2 * bob, tone: tone.setRGB(1.25, 0.42, 0.12).multiplyScalar(0.8 + 0.2 * bob) }); put('shadow', ...p, { y: 0.02, s: 0.95 }); put('rune', ...p, o); put('glyph', ...p, o); });
-    for (const c of lv.rocks) { const p = at(c); put('shadow', p[0] + 0.12, p[1] + 0.05, { y: 0.015, s: 1.55 }); put('rock', ...p, { sx: c % 2 ? 1 : -1 }); }
-    for (const [x1, z1, x2, z2] of trail) { const len = Math.hypot(x2 - x1, z2 - z1), o = { sx: len + 0.12, turn: -Math.atan2(z2 - z1, x2 - x1) }; if (len < 0.01) continue; put('foam', (x1 + x2) / 2, (z1 + z2) / 2, { ...o, y: 0.02, sz: 0.62, tone: tone.setRGB(0.3, 0.42, 0.48) }); put('foam', (x1 + x2) / 2, (z1 + z2) / 2, { ...o, y: 0.024, sz: 0.2, tone: tone.setRGB(0.7, 0.8, 0.85) }); }
+    for (const c of lv.rocks) { const p = at(c); put('shadow', p[0] + 0.06, p[1] + 0.12, { y: 0.015, s: 1.15 }); put('rock', ...p, { sx: c % 2 ? 1 : -1 }); }
+    // A esteira desfaz-se, como na água.
+    for (const [x1, z1, x2, z2, born] of trail) { const left = Math.max(0, 1 - (now - born) / 1500); if (!left) continue; const len = Math.hypot(x2 - x1, z2 - z1), o = { sx: len + 0.12, turn: -Math.atan2(z2 - z1, x2 - x1) }; if (len < 0.01) continue; put('foam', (x1 + x2) / 2, (z1 + z2) / 2, { ...o, y: 0.02, sz: 0.62 + (1 - left) * 0.5, tone: tone.setRGB(0.3, 0.42, 0.48).multiplyScalar(left) }); put('foam', (x1 + x2) / 2, (z1 + z2) / 2, { ...o, y: 0.024, sz: 0.2, tone: tone.setRGB(0.7, 0.8, 0.85).multiplyScalar(left) }); }
     put('shadow', ship.x + 0.07, ship.z + 0.04, { y: 0.03, sx: (ship.dir % 2 ? 1.35 : 0.85) * ship.size, sz: (ship.dir % 2 ? 0.85 : 1.35) * ship.size });
-    boat.position.set(ship.x, 0.01 + (busy ? 0 : 0.012 * bob), ship.z); boat.rotation.set(0, -(ship.angle ?? 0), 0, 'YXZ'); boat.rotation.z = busy ? 0 : Math.sin(now / 700) * 0.035; boat.rotation.x = ship.tilt; boat.scale.setScalar(Math.max(0.001, ship.size) * 1.1);
+    boat.position.set(ship.x, -0.035 + 0.018 * bob * CALM, ship.z); boat.rotation.set(0, -(ship.angle ?? 0), 0, 'YXZ'); boat.rotation.z = Math.sin(now / 700) * 0.06 * CALM; boat.rotation.x = ship.tilt + Math.sin(now / 930) * 0.03 * CALM; boat.scale.setScalar(Math.max(0.001, ship.size) * 1.1);
   };
   /** Vira a proa pelo lado mais curto. */
   function face(dir, ms = 90) { const a = ship.angle ?? 0, to = (dir * Math.PI) / 2, d = Math.atan2(Math.sin(to - a), Math.cos(to - a)); ship.dir = dir; return tween(ms, (t) => { ship.angle = a + d * t; }); }
@@ -118,7 +108,7 @@ async function start() {
     if (!t) { sound.no(); face(dir); tween(200, (k) => { ship.tilt = -0.12 * Math.sin(k * Math.PI); }); return; }
     busy = true; history.push(s); moves++; count(); trail = [];
     face(dir); let last = s.at;
-    sound.play('ice', 0.4, 1.3); sound.tone(260, 0.12 + t.path.length * 0.04, 'sine', 0.08, 1.6);
+    sound.tone(190, 0.18 + t.path.length * 0.05, 'sine', 0.1, 1.5); sound.play('put2', 0.2, 0.6);
     for (const p of t.path) {
       const a = at(last), b = at(p.c);
       if (p.dir !== ship.dir) face(p.dir);
@@ -128,7 +118,7 @@ async function start() {
         Object.assign(ship, { x: b[0], z: b[1] }); fx.ring(...b, 0.8, '#7fd6ff', 300);
         await tween(150, (k) => { ship.size = k; }); ship.angle = (ship.dir * Math.PI) / 2;
       } else {
-        const seg = [...a, ...a]; trail.push(seg);
+        const seg = [...a, ...a, performance.now()]; trail.push(seg);
         await tween(62, (k) => { ship.x = a[0] + (b[0] - a[0]) * k; ship.z = a[1] + (b[1] - a[1]) * k; seg[2] = ship.x; seg[3] = ship.z; });
         fx.sparkle(...a, '#dff6ff', 2, 0.5);
       }
@@ -139,8 +129,8 @@ async function start() {
     }
     s = { at: t.at, got: t.got }; busy = false; table.redraw();
     if (t.won) return finish();
-    // Bate e para: baloiço, lascas de gelo e um tremor pequeno.
-    const [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ship.dir]; for (let i = 0; i < 2; i++) fx.shatter(ship.x + dx * 0.4, ship.z + dz * 0.4, '#d8f3ff', 3, 0.5);
+    // Bate e para: baloiço, salpicos e um tremor pequeno.
+    const [dx, dz] = [[0, -1], [1, 0], [0, 1], [-1, 0]][ship.dir]; fx.sparkle(ship.x + dx * 0.45, ship.z + dz * 0.45, '#cfeeff', 12, 0.9);
     tween(260, (k) => { ship.tilt = 0.16 * Math.sin(k * Math.PI) * (1 - k); }); table.shake(0.05); sound.thud(); buzz(8);
   }
   function finish() {

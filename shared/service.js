@@ -13,6 +13,8 @@
   const post = (path, body) => fetch(url + path, { method: 'POST', body: JSON.stringify({ install, ...body }) });
   /** Fica por enviar até o servidor confirmar. @param {string} who Jogador. @param {string} mode Modo. @param {number} n Nível. */
   function pending(who, mode, n) { if (!url) return; const p = read('pending', []), k = [who, mode, n].join('|'); if (!p.includes(k)) write('pending', p.concat(k)); }
+  /** Tira uma pessoa da classificação; sem rede, fica para a próxima. @param {string} who Jogador. */
+  function erase(who) { write('pending', read('pending', []).filter((k) => !k.startsWith(who + '|'))); if (!url) return; write('erase', read('erase', []).filter((x) => x !== who).concat(who)); sync(); }
   /** Envia os resultados por enviar e traz a classificação. Avisa a página com o acontecimento "wyrd:top". */
   async function sync() {
     if (!url) return; if (busy) { again = true; return; }
@@ -20,6 +22,8 @@
     try {
       // Resultados de antes de haver classificação online: seguem uma vez.
       if (!read('sentAll', false)) { const all = read('scores', {}), names = read('names', []); for (const m in all) for (const n in all[m]) for (const who in all[m][n]) if (names.includes(who)) pending(who, m, n); write('sentAll', true); }
+      // Apagar vem antes: se alguém criou outra vez o mesmo nome, os resultados novos ficam.
+      for (const who of read('erase', [])) { const r = await post('pontos', { who, apagar: true, rows: [] }); if (!r.ok && r.status !== 400) throw new Error('apagar ' + r.status); write('erase', read('erase', []).filter((x) => x !== who)); const ids = read('ids', {}); delete ids[who]; write('ids', ids); }
       const byWho = {}; for (const k of read('pending', [])) { const [who, m, n] = k.split('|'); (byWho[who] = byWho[who] || []).push([k, m, Number(n)]); }
       for (const who in byWho) for (let i = 0; i < byWho[who].length; i += 100) {
         const part = byWho[who].slice(i, i + 100), all = read('scores', {}), sent = {}, rows = [];
@@ -35,7 +39,7 @@
     busy = false; if (again) { again = false; sync(); }
   }
   window.Service = {
-    url, install, post, pending, sync,
+    url, install, post, pending, erase, sync,
     /** @returns {object|null} última classificação recebida */
     get top() { return top; },
     /** Número público do jogador na classificação, ou undefined. */

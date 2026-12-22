@@ -1,4 +1,4 @@
-// Drakkar no Gelo: regras puras. O barco desliza até bater em algo.
+// Drakkar no Fiorde: regras puras. O barco desliza até bater em algo.
 // Nível: { n, start, port, rocks:[casas], runes:[casas], currents:{casa:direção}, whirls:[a,b]|null, best }
 // Direções: 0 cima, 1 direita, 2 baixo, 3 esquerda.
 (function (root) {

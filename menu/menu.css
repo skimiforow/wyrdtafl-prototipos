@@ -56,4 +56,6 @@ body.home { position:fixed; inset:0; overflow:hidden; background:#0b1118 url(../
 .enter { --k:var(--z,1); zoom:var(--k); }
 /* O menu tem de caber inteiro, por isso também pode encolher. */
 .menu { --k:var(--zm,1); --w:calc(100vw / var(--k)); --h:calc(100vh / var(--k)); zoom:var(--k); } .menu .tools { zoom:1; }
-.notice { margin:4px auto 0; max-width:300px; text-align:center; font-size:13px; line-height:1.35; color:#c9c2b2; text-shadow:0 1px 4px #000; }
+.corner.left { right:auto; left:12px; font:italic 700 27px/1 Georgia,serif; }
+.panel .info { text-align:left; font-size:15px; margin:0 6px; } .panel .info:last-child { margin-bottom:26px; } .panel .info b { color:#ffe2a0; }
+.names span { display:flex; align-items:center; } .names .drop { min-width:44px; min-height:44px; margin-left:-6px; padding:0; border:0; background:none; font:18px/1 system-ui; color:var(--dim); filter:none; }

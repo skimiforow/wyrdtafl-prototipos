@@ -1,6 +1,6 @@
 // Altar (comum a todos os modos): cena 3D, câmara, luzes e o altar (mesa, moldura, portão).
 import * as THREE from '../vendor/three.min.js?v=4';
-import { loft, roundPoly, merge, tint } from './geometry.js?v=6';
+import { loft, roundPoly, merge, tint } from './geometry.js?v=7';
 
 const BEAM = 0.34, GAP = 0.03, TOP = 0.24, DEPTH = 1.7;
 

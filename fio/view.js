@@ -1,9 +1,9 @@
 // Fio das Nornas: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=6';
-import { loft, roundPoly, merge, tint, bar } from '../shared/altar/geometry.js?v=6';
-import { GOLD, box, medal, iceSlab } from '../shared/altar/shapes.js?v=6';
-import { canvas } from '../shared/altar/textures.js?v=6';
+import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=7';
+import { loft, roundPoly, merge, tint, bar } from '../shared/altar/geometry.js?v=7';
+import { GOLD, box, medal, iceSlab } from '../shared/altar/shapes.js?v=7';
+import { canvas } from '../shared/altar/textures.js?v=7';
 
 const L = FioLogic, { sound, buzz } = Wyrd, ui = UI.mount('fio', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('fio'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), say = ui.tip;
@@ -16,8 +16,26 @@ const TIPS = {
   20: 'Na ponte, o fio passa duas vezes e cruza-se.',
 };
 const WHY = { start: 'Começa no 1.', wall: 'Há um muro.', ice: 'No gelo, segue em frente.', bridge: 'Na ponte, segue em frente.', gate: 'Falta a chave.', order: 'Falta um número antes deste.', end: 'O último número é o fim do fio.' };
-const ROPE_Y = 0.19, ROPE_R = 0.135;
+const ROPE_Y = 0.155, ROPE_R = 0.15;
 
+/**
+ * Corda de três cordões torcidos ao longo de uma curva. As colunas de vértices rodam com a torção, por isso cada cordão tem volume próprio
+ * e o sulco entre dois fica sempre escuro. @param {THREE.Curve} curve Caminho. @param {number} radius Raio.
+ */
+function ropeGeometry(curve, radius) {
+  const N = 18, TURN = 7.4, len = curve.getLength(), rows = Math.max(4, Math.ceil(len * 17)), pos = [], uv = [], col = [], idx = [], p = new THREE.Vector3(), t = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i <= rows; i++) {
+    const u = i / rows; curve.getPointAt(u, p); curve.getTangentAt(u, t); side.crossVectors(t, Y).normalize(); up.crossVectors(side, t);
+    for (let j = 0; j <= N; j++) {
+      const bulge = Math.abs(Math.sin((j / N) * Math.PI * 3)), r = radius * (0.66 + 0.4 * Math.pow(bulge, 0.6)), a = (j / N) * Math.PI * 2 + u * len * TURN, c = Math.cos(a) * r, s = Math.sin(a) * r, k = 0.22 + 0.86 * Math.pow(bulge, 0.8);
+      pos.push(p.x + side.x * c + up.x * s, p.y + side.y * c + up.y * s, p.z + side.z * c + up.z * s); uv.push(u * len * 1.6, (j / N) * 3); col.push(k, k * 0.96, k * 0.9);
+    }
+  }
+  for (let i = 0; i < rows; i++) for (let j = 0; j < N; j++) { const a = i * (N + 1) + j, b = a + N + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); for (const [n, d, w] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(d, w)); g.setIndex(idx); g.computeVertexNormals();
+  // A costura (primeira e última coluna) fica num sulco, onde a diferença de normais não se vê.
+  return g;
+}
 /** Chave de ouro deitada, com o anel, a haste e os dentes. */
 function keyShape() {
   const p = [{ y: 0, c: [.5, .3, .1] }, { y: 0.07, c: GOLD }, { o: 0.02, y: 0.1, c: [1, .82, .45] }];
@@ -46,10 +64,12 @@ async function start() {
   table.batch('medal', medal(), table.metal); table.batch('key', keyShape(), table.metal); table.batch('gate', gateShape(), table.metal);
   table.batch('bridge', bridgeShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
   table.batch('raven', new THREE.CircleGeometry(0.35, 32).rotateX(-Math.PI / 2).translate(0, 0.235, 0), new THREE.MeshStandardMaterial({ map: table.tex.raven, roughness: 0.4, emissive: '#7fb6d0', emissiveIntensity: 0.2 }));
-  // Corda de ouro torcida: as riscas na diagonal dão as voltas dos fios.
-  const twist = canvas(64, 64, (x) => { x.fillStyle = '#c9842a'; x.fillRect(0, 0, 64, 64); x.lineCap = 'butt'; for (const [c, w, o] of [['#6a3a0c', 9, 0], ['#ffe29a', 9, 20]]) { x.strokeStyle = c; x.lineWidth = w; for (let i = -3; i < 5; i++) { x.beginPath(); x.moveTo(i * 32 + o, -4); x.lineTo(i * 32 + 68 + o, 68); x.stroke(); } } }, true);
-  const gold = new THREE.MeshStandardMaterial({ map: twist, bumpMap: twist, bumpScale: 1.6, metalness: 0.45, roughness: 0.34, envMapIntensity: 1.5, emissive: '#ff9a2a', emissiveIntensity: 0.12, emissiveMap: twist });
-  const ropes = [], knob = new THREE.Mesh(new THREE.SphereGeometry(ROPE_R * 1.45, 24, 16), new THREE.MeshStandardMaterial({ color: '#ffcf6a', metalness: 0.5, roughness: 0.25, emissive: '#ff9b2e', emissiveIntensity: 0.55 })); table.board.add(knob);
+  // Corda de cânhamo: a textura só traz as fibras; os três cordões torcidos são forma a sério (ropeGeometry).
+  const fibre = canvas(128, 128, (x) => { x.fillStyle = '#c69a5c'; x.fillRect(0, 0, 128, 128); let q = 7; const r = () => ((q = (q * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 420; i++) { const y = r() * 128, a = r() * 128, l = 14 + r() * 50, k = (r() - 0.5) * 9; x.strokeStyle = ['#7d5426', '#e9c98d', '#a97a3e', '#f6dfae'][Math.floor(r() * 4)]; x.globalAlpha = 0.25 + r() * 0.4; x.lineWidth = 0.8 + r() * 1.3; for (const o of [0, -128]) { x.beginPath(); x.moveTo(a + o, y); x.quadraticCurveTo(a + o + l / 2, y + k, a + o + l, y + k * 0.4); x.stroke(); } } x.globalAlpha = 1; }, true);
+  const hemp = new THREE.MeshStandardMaterial({ map: fibre, bumpMap: fibre, bumpScale: 2.2, vertexColors: true, roughness: 0.88, envMapIntensity: 0.7, emissive: '#ffb45a', emissiveIntensity: 0.05, side: THREE.DoubleSide });
+  // A ponta é um nó da mesma corda.
+  const knotShape = tint(new THREE.TorusKnotGeometry(0.105, 0.062, 90, 10, 2, 3).rotateX(-Math.PI / 2), [1, 1, 1]); { const uv = knotShape.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 9, uv.getY(i)); }
+  const ropes = [], knob = new THREE.Mesh(knotShape, hemp); table.board.add(knob);
   let faces = [], n, lv = FIO_LEVELS[0], path = [], dragging = false, last = -1, from = null, won = false, demo = 0, pop = { c: -1, t: 0 }, head = 1, gate = 0, wave = -1, amber = new THREE.Color();
 
   /** Abre um nível. @param {number} k Número do nível (depois do último, a lista repete-se). */
@@ -86,9 +106,7 @@ async function start() {
       });
       if (pts.length < 2 || pts[0].distanceTo(pts[pts.length - 1]) < 0.02 && pts.length < 3) continue;
       const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); curve.arcLengthDivisions = pts.length * 8;
-      const g = new THREE.TubeGeometry(curve, pts.length * 5, ROPE_R, 12), uv = g.attributes.uv, len = curve.getLength();
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len * 2.4, uv.getY(i) * 2);
-      const m = new THREE.Mesh(g, gold); ropes.push(m); table.board.add(m);
+      const m = new THREE.Mesh(ropeGeometry(curve, ROPE_R), hemp); ropes.push(m); table.board.add(m);
     }
     const c = path[path.length - 1]; knob.visible = path.length > 0 && !(c in lv.nums); // numa moeda, a ponta ficaria a tapar o número
     if (path.length) { const [x, z] = at(c), p = path.length > 1 && L.adjacent(lv, path[path.length - 2], c) ? at(path[path.length - 2]) : [x, z], k = 0.5 + head / 2; knob.position.set(p[0] + (x - p[0]) * k, over === path.length - 1 ? ROPE_Y + 0.34 : ROPE_Y, p[1] + (z - p[1]) * k); }
@@ -117,7 +135,7 @@ async function start() {
     }
     // No 1.º nível, uma centelha percorre o início da solução até ao primeiro toque.
     if (demo) { const k = ((now - demo) / 420) % 7, i = Math.floor(k), a = at(lv.solution[i]), b = at(lv.solution[i + 1]), f = k - i, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f; put('halo', x, z, { y: 0.45, s: 1.1, tone: amber.setRGB(1.4, 1.1, 0.6) }); table.redraw(); }
-    if (path.length && !won) put('halo', knob.position.x, knob.position.z, { y: 0.34, s: 1.05 + bob * 0.08, tone: amber.setRGB(0.8, 0.48, 0.14) });
+    if (path.length && !won) put('halo', knob.position.x, knob.position.z, { y: 0.035, s: 1.7 + bob * 0.12, tone: amber.setRGB(1, 0.6, 0.18) });
   };
 
   /** Corta o fio; nunca o deixa parado num corvo de entrada, porque daí não se pode sair. */
@@ -149,7 +167,7 @@ async function start() {
   function finish() {
     won = true; dragging = false; clock.stop(); sound.play('epic', 0.4);
     const list = path.slice(), done = new Set();
-    tween(900, (t) => { wave = t * 1.25; gold.emissiveIntensity = 0.12 + Math.sin(t * Math.PI) * 0.7; const i = Math.min(list.length - 1, Math.floor(t * list.length)); if (!done.has(i)) { done.add(i); fx.sparkle(...at(list[i]), '#ffcf6a', 3, 0.9); } }).then(() => { wave = -1; });
+    tween(900, (t) => { wave = t * 1.25; hemp.emissiveIntensity = 0.05 + Math.sin(t * Math.PI) * 0.45; const i = Math.min(list.length - 1, Math.floor(t * list.length)); if (!done.has(i)) { done.add(i); fx.sparkle(...at(list[i]), '#ffcf6a', 3, 0.9); } }).then(() => { wave = -1; });
     UI.victory(ses, 'fio', n, UI.timed(clock), { title: 'O fio está inteiro', text: '', load, delay: 1050 });
   }
 

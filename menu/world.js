@@ -39,13 +39,13 @@ function dot() {
 }
 /**
  * Relevo a partir da pintura: o claro sobe, o escuro afunda, e o aro fica acima do centro, como numa medalha cunhada.
- * @param {HTMLImageElement} image Emblema. @returns {{normalMap:THREE.Texture,displacementMap:THREE.Texture}}
+ * @param {CanvasImageSource} image Emblema já recortado (crop). @returns {{normalMap:THREE.Texture,displacementMap:THREE.Texture}}
  */
 function relief(image) {
   const N = 256, cv = (f) => { const c = document.createElement('canvas'); c.width = c.height = N; f(c.getContext('2d')); return c; };
   const px = cv((x) => { x.filter = 'blur(1.2px)'; x.drawImage(image, 0, 0, N, N); }).getContext('2d').getImageData(0, 0, N, N).data, h = new Float32Array(N * N), at = (x, y) => h[Math.min(N - 1, Math.max(0, y)) * N + Math.min(N - 1, Math.max(0, x))];
   for (let i = 0; i < N * N; i++) {
-    const r = Math.hypot((i % N) / N - 0.5, Math.floor(i / N) / N - 0.5) * 2, light = (px[i * 4] * 0.4 + px[i * 4 + 1] * 0.45 + px[i * 4 + 2] * 0.15) / 255, rim = Math.min(1, Math.max(0, (r - 0.6) / 0.08)) * Math.min(1, Math.max(0, (0.98 - r) / 0.06));
+    const r = Math.hypot((i % N) / N - 0.5, Math.floor(i / N) / N - 0.5) * 2, light = (px[i * 4] * 0.4 + px[i * 4 + 1] * 0.45 + px[i * 4 + 2] * 0.15) / 255, rim = Math.min(1, Math.max(0, (r - 0.66) / 0.08)) * Math.min(1, Math.max(0, (1.02 - r) / 0.06));
     h[i] = (px[i * 4 + 3] / 255) * (0.62 * light + 0.38 * rim);
   }
   const normal = cv((x) => { const im = x.createImageData(N, N); for (let i = 0; i < N * N; i++) { const a = i % N, b = Math.floor(i / N), dx = (at(a - 1, b) - at(a + 1, b)) * 3.2, dy = (at(a, b + 1) - at(a, b - 1)) * 3.2, l = Math.hypot(dx, dy, 1); im.data.set([(dx / l) * 127 + 128, (dy / l) * 127 + 128, (1 / l) * 127 + 128, 255], i * 4); } x.putImageData(im, 0, 0); });
@@ -53,20 +53,29 @@ function relief(image) {
   const soft = cv((x) => { const im = x.createImageData(N, N); for (let i = 0; i < N * N; i++) { let s = 0; for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) s += at((i % N) + p, Math.floor(i / N) + q); const v = (s / 25) * 255; im.data.set([v, v, v, 255], i * 4); } x.putImageData(im, 0, 0); });
   return { normalMap: new THREE.CanvasTexture(normal), displacementMap: new THREE.CanvasTexture(soft) };
 }
-/** Nome de um modo em letras de ouro, para pendurar por baixo do medalhão. */
-function label(text) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d'), g = x.createLinearGradient(0, 24, 0, 88);
-  g.addColorStop(0, '#fff3c4'); g.addColorStop(0.5, '#f7cf74'); g.addColorStop(1, '#c98a35');
-  x.font = '900 70px Cinzel,Georgia,serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-  // Contorno escuro largo: o nome lê-se por cima da neve, da aurora ou de outro medalhão.
-  x.shadowColor = '#000'; x.shadowBlur = 14; x.strokeStyle = '#150b03'; x.lineWidth = 15; x.strokeText(text, 256, 58, 480); x.shadowBlur = 0; x.fillStyle = g; x.fillText(text, 256, 58, 480);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+/** Centro e raio pintado de cada emblema (em metades da largura): as pinturas não estão todas à mesma escala nem bem centradas. */
+function crop(image) {
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(image, 0, 0, N, N);
+  const a = x.getImageData(0, 0, N, N).data, solid = (u, v) => a[(Math.round(v) * N + Math.round(u)) * 4 + 3] > 200, h = N / 2;
+  const run = (dx, dy) => { let r = 0; for (let k = 0; k < h; k++) if (solid(Math.min(N - 1, h + dx * k), Math.min(N - 1, h + dy * k))) r = k; return r; };
+  const cx = h + (run(1, 0) - run(-1, 0)) / 2, cy = h + (run(0, 1) - run(0, -1)) / 2; let r = h;
+  for (let k = 0; k < 90; k++) { const t = (k / 90) * 6.2832; let e = 0; for (let q = 0; q < h; q++) { const u = cx + Math.cos(t) * q, v = cy + Math.sin(t) * q; if (u >= 0 && v >= 0 && u < N - 1 && v < N - 1 && solid(u, v)) e = q; } r = Math.min(r, e); }
+  // Fica só o que está pintado a toda a volta: a borda irregular desaparece debaixo do aro.
+  r *= 0.985; const out = document.createElement('canvas'), k = image.width / N; out.width = out.height = 640; out.getContext('2d').drawImage(image, (cx - r) * k, (cy - r) * k, 2 * r * k, 2 * r * k, 0, 0, 640, 640);
+  return out;
+}
+/** Disco em anéis, com vértices que cheguem para o relevo. */
+function discGeometry(radius, rings, sides) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= rings; i++) for (let j = 0; j <= sides; j++) { const r = i / rings, a = (j / sides) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r; pos.push(x * radius, y * radius, 0); uv.push(x / 2 + 0.5, y / 2 + 0.5); }
+  for (let i = 0; i < rings; i++) for (let j = 0; j < sides; j++) { const a = i * (sides + 1) + j, b = a + sides + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 /** Pequeno "céu" para o metal ter o que refletir: brasas de um lado, aurora do outro. */
 function reflections(renderer) {
   const s = new THREE.Scene(), box = (color, x, y, z, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
   s.background = new THREE.Color(0x0c1420);
-  box(new THREE.Color(9, 4.2, 1.2), -5, 0, 2, 3, 6); box(new THREE.Color(1, 5, 4), 5, 2, -1, 4, 6); box(new THREE.Color(5, 4.6, 4), 0, 6, 1, 6, 2);
+  box(new THREE.Color(5.5, 3.6, 2), -5, 0, 2, 3, 6); box(new THREE.Color(1.6, 2.6, 2.8), 5, 2, -1, 4, 6); box(new THREE.Color(5, 4.6, 4), 0, 6, 1, 6, 2);
   const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.03).texture; p.dispose(); return t;
 }
 
@@ -80,7 +89,7 @@ function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60), ring = new THREE.Group();
   camera.position.set(0, 1.1, 9); camera.lookAt(0, 0, 0);
   scene.environment = reflections(renderer);
-  const warm = new THREE.PointLight(0xff9a45, 60), cold = new THREE.PointLight(0x5fe0c8, 12), key = new THREE.DirectionalLight(0xfff1da, 2);
+  const warm = new THREE.PointLight(0xffb880, 34), cold = new THREE.PointLight(0x9fd8e8, 9), key = new THREE.DirectionalLight(0xfff4e4, 2.4);
   warm.position.set(-4, 0.5, 4); cold.position.set(4, 3, -1); key.position.set(0, 4, 6); scene.add(warm, cold, key, ring);
 
   /** Fotografa cada medalhão em relevo, para o menu usar os mesmos em vez da imagem plana. */
@@ -89,26 +98,30 @@ function start() {
     const set = new THREE.Scene(); set.environment = scene.environment; const l = new THREE.DirectionalLight(0xffe2b8, 2.1); l.position.set(-3, 4, 4); set.add(l, new THREE.AmbientLight(0xffffff, 0.12)); eye.position.z = 4.9;
     MODES.forEach((m, i) => {
       const c = coins[i].clone(); c.position.set(0, 0, 0); c.scale.setScalar(1); c.rotation.set(-0.16, -0.2, 0); set.add(c);
-      // Num alvo próprio não há correção de cor automática: converte-se à mão ao copiar.
       renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(set, eye); renderer.readRenderTargetPixels(target, 0, 0, size, size, data); set.remove(c);
       const cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d'), im = x.createImageData(size, size);
-      for (let y = 0; y < size; y++) for (let k = 0; k < size; k++) { const s = ((size - 1 - y) * size + k) * 4, d = (y * size + k) * 4; for (let j = 0; j < 3; j++) { const v = Math.min(1, data[s + j] / 255 * 1.0); im.data[d + j] = 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055); } im.data[d + 3] = data[s + 3]; }
+      // O alvo já guarda a cor pronta para o ecrã; só falta virá-la, porque o WebGL conta as linhas de baixo para cima.
+      for (let y = 0; y < size; y++) im.data.set(data.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
       x.putImageData(im, 0, 0); out[m] = cv.toDataURL();
     });
     renderer.setRenderTarget(null); target.dispose(); window.Medals = out;
     document.querySelectorAll('.modes img').forEach((im) => { im.src = out[im.dataset.mode]; });
   }
   let ready = 0;
-  // Medalhões: disco de ouro com o emblema pintado nas duas faces.
-  const gold = new THREE.MeshStandardMaterial({ color: 0xc98a35, metalness: 1, roughness: 0.34 }), body = new THREE.CylinderGeometry(0.86, 0.86, 0.17, 48).rotateX(Math.PI / 2), face = new THREE.PlaneGeometry(1.92, 1.92, 120, 120);
+  // Medalhões: a pintura em relevo num disco e um aro de bronze torneado, que tapa a borda e fecha o verso. Nada é recortado por
+  // transparência, que era o que deixava riscos pretos à volta das moedas.
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x8a5c2c, metalness: 0.85, roughness: 0.42, envMapIntensity: 0.9 }), face = discGeometry(0.87, 56, 112);
+  const rim = new THREE.LatheGeometry([[0, -0.13], [0.86, -0.13], [0.925, -0.115], [0.95, -0.08], [0.95, 0.08], [0.94, 0.13], [0.91, 0.155], [0.88, 0.15], [0.86, 0.115], [0.85, 0.04]].map(([r, y]) => new THREE.Vector2(r, y)), 96).rotateX(Math.PI / 2);
   const coins = MODES.map((m) => {
-    const tex = loader.load(`art/item/emblem_${m}.webp`, (t) => { Object.assign(mat, relief(t.image), { displacementScale: 0.2, displacementBias: 0 }); mat.normalScale.set(1.5, 1.5); mat.needsUpdate = true; if (++ready === MODES.length) requestAnimationFrame(portraits); }); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.35, metalness: 0.5, roughness: 0.42, envMapIntensity: 1.3 }), g = new THREE.Group(), front = new THREE.Mesh(face, mat), rear = new THREE.Mesh(face, mat);
-    front.position.z = 0.1; rear.position.z = -0.1; rear.rotation.y = Math.PI; g.add(new THREE.Mesh(body, gold), front, rear); ring.add(g); return g;
+    const mat = new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.5, envMapIntensity: 0.9 }), g = new THREE.Group(), front = new THREE.Mesh(face, mat);
+    front.position.z = 0.055; g.add(new THREE.Mesh(rim, bronze), front); g.visible = false; ring.add(g);
+    new THREE.ImageLoader().load(`art/item/emblem_${m}.webp`, (image) => {
+      const cut = crop(image), map = new THREE.CanvasTexture(cut); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+      Object.assign(mat, relief(cut), { map, displacementScale: 0.13 }); mat.normalScale.set(1.4, 1.4); mat.needsUpdate = true; g.visible = true;
+      if (++ready === MODES.length) requestAnimationFrame(portraits);
+    });
+    return g;
   });
-  // O nome fica fora do medalhão para estar sempre de frente, mesmo quando o disco vira. A letra tem de chegar antes de se desenhar.
-  const tags = MODES.map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, opacity: 0 })); s.scale.set(1.9, 0.416, 1); ring.add(s); return s; });
-  document.fonts.load('900 70px Cinzel').catch(() => {}).then(() => tags.forEach((s, i) => { s.material.map = label(UI.MODES[MODES[i]].short); s.material.needsUpdate = true; }));
   // Feixe de luz que sobe do círculo do altar.
   const halo = loader.load('art/ui/halo.webp'), beam = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), new THREE.MeshBasicMaterial({ map: halo, color: 0x4fd6b0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.4 }));
   beam.position.z = -2.4; scene.add(beam);
@@ -150,12 +163,11 @@ function start() {
     coins.forEach((c, i) => {
       const a = (i / 5) * Math.PI * 2 + t * 0.42 * move, r = 1.3 + mix * 7, front = (Math.cos(a) + 1) / 2;
       c.position.set(Math.sin(a) * r, -0.25 + Math.sin(t * 1.3 + i) * 0.09 * move - (1 - front) * -0.55, Math.cos(a) * r * 0.9 + mix * 3);
-      c.rotation.set(0.05, Math.sin(a) * 0.55 + Math.sin(t * 0.8 + i * 2) * 0.16 * move, 0); c.scale.setScalar(0.46 + front * 0.26);
-      // Os de trás ficam sem nome: tapados pelos da frente, só faziam confusão.
-      const k = c.scale.x, s = tags[i]; s.position.set(c.position.x, c.position.y - k * 1.12, c.position.z + 0.12); s.scale.set(k * 2.35, k * 0.514, 1);
-      s.material.opacity = s.material.map ? Math.min(1, Math.max(0, front * 2.6 - 0.85)) * (1 - mix) : 0;
+      // A que passa à frente inclina-se para cima, de face para quem vê.
+      const near = Math.pow(front, 7); c.position.y += near * 0.1;
+      c.rotation.set(0.05 - near * 0.42, Math.sin(a) * 0.55 + Math.sin(t * 0.8 + i * 2) * 0.16 * move, 0); c.scale.setScalar(0.46 + front * 0.26);
     });
-    beam.material.opacity = (0.34 + Math.sin(t * 1.7) * 0.06 * move) * (1 - mix); warm.intensity = 52 + Math.sin(t * 11) * Math.sin(t * 7.3) * 14 * move;
+    beam.material.opacity = (0.34 + Math.sin(t * 1.7) * 0.06 * move) * (1 - mix); warm.intensity = 30 + Math.sin(t * 11) * Math.sin(t * 7.3) * 8 * move;
     if (move) { snow(t, dt); sparks(t, dt); }
     renderer.clear(); renderer.render(back, flat); renderer.render(scene, camera);
     canvas.classList.add('on');
