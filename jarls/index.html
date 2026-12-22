@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Jarls</title><link rel="stylesheet" href="../shared/style.css?v=3">
+<style>
+#stage { flex:1; min-height:0; display:grid; place-items:center; touch-action:none; }
+#grid { display:grid; width:min(94vw,62vh,560px); aspect-ratio:1; border:3px solid #0b131a; border-radius:10px; overflow:hidden; }
+.cell { display:grid; place-items:center; min-width:0; min-height:0; border:0 solid #0b131a; box-shadow:inset 0 0 0 .5px rgba(11,19,26,.45); }
+.cell svg { width:78%; height:78%; pointer-events:none; }
+.cell.auto::after,.cell.mark::after { content:''; width:16%; height:16%; border-radius:50%; background:rgba(11,19,26,.35); }
+.cell.mark::after { width:30%; height:30%; border-radius:0; background:linear-gradient(45deg,transparent 42%,#0b131a 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#0b131a 42% 58%,transparent 58%); }
+.cell.bad { background:#8e1f16 !important; }
+.cell.hint { outline:3px solid #fff; outline-offset:-5px; }
+.cell.jarl svg { animation:pop .16s ease-out; }
+@keyframes pop { from { transform:scale(.5); } }
+@media (prefers-reduced-motion:reduce) { .cell.jarl svg { animation:none; } }
+</style></head>
+<body class="game">
+<div class="bar"><a href="../index.html" aria-label="Voltar">‹</a><h1 id="title"></h1><button id="skip" aria-label="Saltar nível" hidden>⇥</button><button id="sound" aria-label="Som"></button></div>
+<div class="tip" id="tip" aria-live="polite"></div>
+<div id="stage"><div id="grid"></div></div>
+<div class="tools"><button id="clear">Recomeçar</button><button id="hint">Dica</button></div>
+<div class="sheet" id="sheet" hidden><div><h2>Cada jarl no seu lugar</h2><p id="time"></p><button class="main" id="next">Próximo nível</button></div></div>
+<script src="../shared/common.js?v=3"></script><script src="logic.js?v=3"></script><script src="levels.js?v=3"></script><script src="view.js?v=3"></script>
+</body></html>

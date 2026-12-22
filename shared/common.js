@@ -65,18 +65,36 @@
   const buzz = (ms) => { if (store.get('sound', true) && navigator.vibrate) navigator.vibrate(ms); };
   document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
 
-  const MODES = ['fio', 'avalanche'];
+  const FIRST_MODES = ['fio', 'avalanche'], MODES = ['fio', 'avalanche', 'brasas', 'jarls', 'drakkar'];
   /**
-   * Modo de um nível da Saga: mistura fixa (igual para todos), nunca com três seguidos iguais.
+   * Nível da Saga a partir do qual este jogador recebe todos os modos. Quem já ia a meio quando entrou
+   * os modos novos mantém os níveis que já fez; sem isto a mistura mudava e repetiam-se níveis.
+   */
+  function mixStart() {
+    const key = 'sagaMix.' + (player() || '?');
+    let from = store.get(key, 0);
+    if (!from) { from = progress.level('saga'); store.set(key, from); }
+    return from;
+  }
+  /**
+   * Modo de um nível da Saga: mistura fixa (igual para todos os que começam agora), com cada modo uma vez em cada grupo de cinco níveis.
    * @param {number} k Nível da Saga. @returns {{mode:string,n:number}} modo e nível dentro desse modo.
    */
   function sagaLevel(k) {
-    const count = {}, last = [];
-    let mode, seed = 41;
+    const count = {}, last = [], from = mixStart();
+    let mode, seed = 41, bag = [];
+    const roll = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 16) % n; };
     for (let i = 1; i <= k; i++) {
-      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-      const free = MODES.filter((m) => !(last[0] === m && last[1] === m));
-      mode = free[(seed >>> 16) % free.length];
+      if (i < from) {
+        const free = FIRST_MODES.filter((m) => !(last[0] === m && last[1] === m));
+        mode = free[roll(free.length)];
+      } else {
+        // Saco com um nível de cada modo: a ordem surpreende, mas nenhum modo desaparece muito tempo.
+        if (!bag.length) bag = MODES.slice();
+        const free = bag.filter((m) => m !== last[0]);
+        mode = free.length ? free[roll(free.length)] : bag[0];
+        bag.splice(bag.indexOf(mode), 1);
+      }
       last.unshift(mode); last.length = 2;
       count[mode] = (count[mode] || 0) + 1;
     }
@@ -109,5 +127,14 @@
     };
   }
 
-  window.Wyrd = { sagaLevel, session, store, day, player, openLog, progress, sound, buzz };
+  /** @param {number} ms Duração. @returns {string} por extenso, para o ecrã de vitória */
+  function duration(ms) { const s = Math.round(ms / 1000); return s < 60 ? s + ' segundos' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; }
+  /** Liga o botão de som de um ecrã. @param {HTMLElement} btn */
+  function wireSound(btn) {
+    const label = () => { btn.textContent = store.get('sound', true) ? '♪' : '×'; };
+    btn.onclick = () => { store.set('sound', !store.get('sound', true)); label(); };
+    label();
+  }
+
+  window.Wyrd = { sagaLevel, session, duration, wireSound, store, day, player, openLog, progress, sound, buzz };
 })();

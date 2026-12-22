@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Brasas e Geada</title><link rel="stylesheet" href="../shared/style.css?v=3">
+<style>
+#stage { flex:1; min-height:0; display:grid; place-items:center; touch-action:none; }
+#grid { position:relative; display:grid; gap:4px; width:min(94vw,62vh,560px); aspect-ratio:1; }
+.cell { position:relative; border-radius:13%; background:#22394a; display:grid; place-items:center; min-width:0; min-height:0; }
+.cell svg { width:72%; height:72%; pointer-events:none; }
+.cell.given { background:#33424c; box-shadow:inset 0 0 0 2px #566a76; }
+.cell.bad { background:#5c2320; box-shadow:inset 0 0 0 3px #ff8a70; }
+.cell.hint { box-shadow:inset 0 0 0 3px var(--gold); }
+.pop svg { animation:pop .16s ease-out; }
+@keyframes pop { from { transform:scale(.5); } }
+.won .cell svg { animation:pop .3s ease-out; }
+.link { position:absolute; --d:min(24px,calc(140px / var(--n))); width:var(--d); height:var(--d); margin:calc(var(--d) / -2) 0 0 calc(var(--d) / -2); border-radius:50%; background:#efe6d2; color:#1b2730; pointer-events:none; }
+.link svg { width:100%; height:100%; display:block; }
+.eye { position:absolute; right:2%; top:2%; min-width:18px; height:18px; border-radius:9px; background:#efe6d2; color:#1b2730; font:700 13px/18px system-ui,sans-serif; text-align:center; pointer-events:none; }
+.cell.seer { box-shadow:inset 0 0 0 3px #efe6d2; }
+.cell.seer.bad { box-shadow:inset 0 0 0 3px #ff8a70; }
+@media (prefers-reduced-motion:reduce) { .pop svg,.won .cell svg { animation:none; } }
+</style></head>
+<body class="game">
+<div class="bar"><a href="../index.html" aria-label="Voltar">‹</a><h1 id="title"></h1><button id="skip" aria-label="Saltar nível" hidden>⇥</button><button id="sound" aria-label="Som"></button></div>
+<div class="tip" id="tip" aria-live="polite"></div>
+<div id="stage"><div id="grid"></div></div>
+<div class="tools"><button id="clear">Recomeçar</button><button id="hint">Dica</button></div>
+<div class="sheet" id="sheet" hidden><div><h2>Fogo e gelo em paz</h2><p id="time"></p><button class="main" id="next">Próximo nível</button></div></div>
+<script src="../shared/common.js?v=3"></script><script src="logic.js?v=3"></script><script src="levels.js?v=3"></script><script src="view.js?v=3"></script>
+</body></html>
