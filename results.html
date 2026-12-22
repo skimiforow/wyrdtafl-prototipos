@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resultados do teste</title><link rel="stylesheet" href="shared/style.css"></head>
+<body><main class="page">
+<h1>Resultados</h1>
+<p>Quem jogou o quê neste telemóvel. O que mais interessa são os <b>dias diferentes</b> em que cada pessoa abriu cada jogo.</p>
+<div class="scroll" id="summary"></div>
+<h2>Dia a dia</h2>
+<div class="scroll" id="days"></div>
+<button id="copy">Copiar dados</button>
+<a href="index.html">Voltar aos jogos</a>
+</main>
+<script src="shared/common.js"></script>
+<script>
+const log = Wyrd.store.get('log', {});
+const NAMES = { saga:'Saga', fio:'Fio das Nornas', avalanche:'Avalanche' };
+const rows = Object.entries(log).map(([k, v]) => { const [who, game, day] = k.split('|'); return { who, game, day, ...v }; }).sort((a, b) => (a.day + a.who).localeCompare(b.day + b.who));
+const min = (s) => ((s || 0) / 60).toFixed(1);
+/** Tabela com texto escapado (os nomes são escritos pelas pessoas). */
+function table(el, head, body) {
+  if (!body.length) { el.textContent = 'Ainda ninguém jogou.'; return; }
+  const t = document.createElement('table');
+  [head, ...body].forEach((r, i) => { const tr = t.insertRow(); r.forEach((x) => { const c = document.createElement(i ? 'td' : 'th'); c.textContent = x; tr.append(c); }); });
+  el.append(t);
+}
+const sum = {};
+rows.forEach((r) => { const s = sum[r.who + '|' + r.game] ||= { who:r.who, game:r.game, days:0, seconds:0, opens:0, won:0, lost:0 }; s.days++; for (const k of ['seconds','opens','won','lost']) s[k] += r[k] || 0; });
+table(document.getElementById('summary'), ['Quem','Jogo','Dias','Minutos','Níveis'], Object.values(sum).map((s) => [s.who, NAMES[s.game], s.days, min(s.seconds), s.won]));
+table(document.getElementById('days'), ['Dia','Quem','Jogo','Abriu','Min.','Ganhos','Perdidos','Dicas','Rodou','Saltou Fio','Saltou Aval.'], rows.map((r) => [r.day, r.who, NAMES[r.game], r.opens || 0, min(r.seconds), r.won || 0, r.lost || 0, r.hints || 0, r.rotations || 0, r.skip_fio || 0, r.skip_avalanche || 0]));
+document.getElementById('copy').onclick = async (e) => { try { await navigator.clipboard.writeText(JSON.stringify(rows)); e.target.textContent = 'Copiado'; } catch (_) { prompt('Copia daqui:', JSON.stringify(rows)); } };
+</script></body></html>

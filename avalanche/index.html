@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Avalanche</title><link rel="stylesheet" href="../shared/style.css">
+<style>
+.hud { display:flex; align-items:center; justify-content:center; gap:18px; padding:0 14px; min-height:52px; }
+.moves { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+.moves small { display:block; font-size:13px; font-weight:400; color:var(--dim); }
+.goal { display:flex; align-items:center; gap:6px; font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+.goal svg { width:34px; height:34px; } .goal.done { opacity:.45; }
+.tools { justify-content:space-between; }
+.spin { width:104px; height:68px; border-radius:18px; font-size:28px; line-height:1; padding:0; }
+.spin.off { opacity:.4; } .spin.call { border-color:var(--gold); box-shadow:0 0 0 3px rgba(224,174,74,.4); }
+.charge { display:grid; justify-items:center; gap:7px; color:var(--dim); font-size:14px; align-content:center; }
+.pips { display:flex; gap:6px; } .pips i { width:15px; height:15px; border-radius:50%; border:2px solid var(--gold); } .pips i.on { background:var(--gold); }
+.pips.small i { width:8px; height:8px; border-width:1.5px; border-color:var(--dim); } .pips.small i.on { background:var(--dim); }
+</style></head>
+<body class="game">
+<div class="bar"><a href="../index.html" aria-label="Voltar">‹</a><h1 id="title"></h1><button id="skip" aria-label="Saltar nível" hidden>⇥</button><button id="camera" aria-label="Repor a vista">⌖</button><button id="sound" aria-label="Som"></button></div>
+<div class="hud"><div class="moves"><span id="moves"></span><small>jogadas</small></div><div class="hud" id="goals"></div></div>
+<div class="tip" id="tip" aria-live="polite"></div>
+<canvas id="board"></canvas>
+<div class="tools"><button class="spin" id="left" aria-label="Rodar para a esquerda">⟲</button><div class="charge"><div class="pips" id="charges"></div><div class="pips small" id="steps"></div></div><button class="spin" id="right" aria-label="Rodar para a direita">⟳</button></div>
+<div class="sheet" id="sheet" hidden><div><h2 id="endTitle"></h2><p id="endText"></p><button class="main" id="go"></button></div></div>
+<script src="../shared/rng.js"></script><script src="../shared/common.js"></script><script src="logic.js"></script><script src="levels.js"></script><script src="view.js"></script>
+</body></html>
