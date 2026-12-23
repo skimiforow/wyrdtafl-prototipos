@@ -1,10 +1,10 @@
 // Altar (comum a todos os modos): mesa 3D pronta a usar por um puzzle. Junta cena, efeitos, peças repetidas,
 // animações e toque; cada modo só diz que peças existem e onde estão em cada frame.
 import * as THREE from '../vendor/three.min.js?v=4';
-import { loadTextures } from './textures.js?v=11';
-import { createScene } from './scene.js?v=11';
-import { createEffects } from './effects.js?v=11';
-import { glint } from './shapes.js?v=11';
+import { loadTextures } from './textures.js?v=12';
+import { createScene } from './scene.js?v=12';
+import { createEffects } from './effects.js?v=12';
+import { glint } from './shapes.js?v=12';
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 

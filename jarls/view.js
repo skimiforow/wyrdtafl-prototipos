@@ -1,9 +1,9 @@
 // Jarls: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=11';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=11';
-import { GOLD, box } from '../shared/altar/shapes.js?v=11';
-import { canvas, image } from '../shared/altar/textures.js?v=11';
+import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=12';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=12';
+import { GOLD, box } from '../shared/altar/shapes.js?v=12';
+import { canvas, image } from '../shared/altar/textures.js?v=12';
 
 const J = JarlsLogic, { sound, buzz } = Wyrd, ui = UI.mount('jarls', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('jarls'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id);
@@ -92,7 +92,8 @@ async function start() {
   // Arrastar só risca casas vazias: pôr jarls por arrasto seria quase sempre engano.
   cv.addEventListener('pointermove', (e) => { if (!paint || paint.v !== 1 || !e.isPrimary) return; const c = table.cellAt(e.clientX, e.clientY); if (c >= 0 && c !== paint.from && !state[c]) set(c, 1); });
   for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { paint = null; });
-  $('clear').onclick = () => { if (!won) { state.fill(0); update(); } };
+  // Recomeçar é uma tentativa nova: o tempo e as dicas também voltam a zero. O registo do teste continua a somar tudo.
+  $('clear').onclick = () => { if (!won) { clock.restart(); state.fill(0); update(); } };
   $('hint').onclick = () => {
     if (won) return;
     log.bump('hints'); clock.hint(); ui.hitClock();

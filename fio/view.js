@@ -1,9 +1,9 @@
 // Fio das Nornas: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=11';
-import { loft, roundPoly, merge, tint, bar } from '../shared/altar/geometry.js?v=11';
-import { GOLD, box, medal, iceSlab } from '../shared/altar/shapes.js?v=11';
-import { canvas } from '../shared/altar/textures.js?v=11';
+import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=12';
+import { loft, roundPoly, merge, tint, bar } from '../shared/altar/geometry.js?v=12';
+import { GOLD, box, medal, iceSlab } from '../shared/altar/shapes.js?v=12';
+import { canvas } from '../shared/altar/textures.js?v=12';
 
 const L = FioLogic, { sound, buzz } = Wyrd, ui = UI.mount('fio', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('fio'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), say = ui.tip;
@@ -181,7 +181,8 @@ async function start() {
     from = to;
   });
   for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { dragging = false; });
-  $('clear').onclick = () => { if (!won) { path = []; rope(); } };
+  // Recomeçar é uma tentativa nova: o tempo e as dicas também voltam a zero. O registo do teste continua a somar tudo.
+  $('clear').onclick = () => { if (!won) { clock.restart(); path = []; rope(); } };
   $('hint').onclick = () => {
     if (won) return;
     demo = 0; log.bump('hints'); clock.hint(); ui.hitClock();

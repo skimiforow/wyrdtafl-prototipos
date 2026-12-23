@@ -1,8 +1,8 @@
 // Brasas e Geada: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=11';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=11';
-import { GOLD, box, medal, runeBody, enamel } from '../shared/altar/shapes.js?v=11';
+import { createTable, commonBatches, numberFace, sorry, calm } from '../shared/altar/table.js?v=12';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=12';
+import { GOLD, box, medal, runeBody, enamel } from '../shared/altar/shapes.js?v=12';
 
 const B = BrasasLogic, { sound, buzz } = Wyrd, ui = UI.mount('brasas', [{ id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('brasas'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id);
@@ -115,7 +115,8 @@ async function start() {
   // Arrastar pinta casas vazias com o mesmo valor; nunca apaga nem troca o que já lá está.
   cv.addEventListener('pointermove', (e) => { if (!paint || !paint.v || !e.isPrimary) return; const c = table.cellAt(e.clientX, e.clientY); if (c >= 0 && c !== paint.from && !grid[c]) set(c, paint.v); });
   for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { paint = null; });
-  $('clear').onclick = () => { if (!won) reset(); };
+  // Recomeçar é uma tentativa nova: o tempo e as dicas também voltam a zero. O registo do teste continua a somar tudo.
+  $('clear').onclick = () => { if (!won) { clock.restart(); reset(); } };
   $('hint').onclick = () => {
     if (won) return;
     log.bump('hints'); clock.hint(); ui.hitClock();

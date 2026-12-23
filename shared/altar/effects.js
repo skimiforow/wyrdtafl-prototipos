@@ -1,6 +1,6 @@
 // Altar (comum a todos os modos): efeitos. Tudo sai de reservas fixas; nada se cria a meio de uma jogada.
 import * as THREE from '../vendor/three.min.js?v=4';
-import { RAVEN } from './textures.js?v=11';
+import { RAVEN } from './textures.js?v=12';
 
 /**
  * @param {THREE.Object3D} parent Mesa: os efeitos rodam com ela. @param {object} tex Texturas.

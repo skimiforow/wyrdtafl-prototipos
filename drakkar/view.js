@@ -1,10 +1,10 @@
 // Drakkar no Fiorde: ecrã e toque, em 3D. As regras vivem em logic.js.
 import * as THREE from '../shared/vendor/three.min.js?v=4';
-import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=11';
-import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=11';
-import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=11';
-import { createWater } from './water.js?v=11';
-import { canvas } from '../shared/altar/textures.js?v=11';
+import { createTable, commonBatches, sorry, calm } from '../shared/altar/table.js?v=12';
+import { loft, roundPoly, radial, merge, tint, bar } from '../shared/altar/geometry.js?v=12';
+import { GOLD, box, runeBody, glyph, enamel } from '../shared/altar/shapes.js?v=12';
+import { createWater } from './water.js?v=12';
+import { canvas } from '../shared/altar/textures.js?v=12';
 
 const D = DrakkarLogic, { sound, buzz } = Wyrd, ui = UI.mount('drakkar', [{ id: 'undo', label: 'Desfazer', icon: 'undo' }, { id: 'clear', label: 'Recomeçar', icon: 'reroll' }, { id: 'hint', label: 'Dica', icon: 'flame' }]);
 const ses = Wyrd.session('drakkar'), log = ses.log, clock = UI.timer(), $ = (id) => document.getElementById(id), label = UI.el('div', 'clock'); ui.hud.append(label);
@@ -153,7 +153,9 @@ async function start() {
   addEventListener('pointerup', () => { from = null; });
   addEventListener('keydown', (e) => { const d = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key); if (d >= 0) { e.preventDefault(); move(d); } });
   $('undo').onclick = () => { if (busy || won || !history.length) return; s = history.pop(); moves--; trail = []; place(); count(); };
-  $('clear').onclick = () => { if (!won) reset(); };
+  // Recomeçar é uma tentativa nova: o tempo e as dicas também voltam a zero. O registo do teste continua a somar tudo.
+  // O reset() da dica sem saída não passa por aqui: aí a dica continua a contar.
+  $('clear').onclick = () => { if (!won) { clock.restart(); reset(); } };
   $('hint').onclick = () => {
     if (busy || won) return;
     log.bump('hints'); clock.hint(); ui.hitClock(); count();
